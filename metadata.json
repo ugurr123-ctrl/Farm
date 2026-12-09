@@ -1,0 +1,6 @@
+{
+  "name": "Famivelle",
+  "description": "A warm, modern family health and medication management app to track daily doses, appointments, and wellness together.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
