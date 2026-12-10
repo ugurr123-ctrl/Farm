@@ -18,8 +18,9 @@ const units: Record<AppleHealthKey, string> = {
   steps: '', heart_rate: 'bpm', weight: 'kg', blood_pressure: 'mmHg', blood_glucose: 'mg/dL', temperature: '°C'
 };
 
-export function AppleHealthCard({ language, labels }: { language: AppLanguage; labels: Record<Exclude<AppleHealthKey, 'steps'>, string> }) {
-  const [available, setAvailable] = useState(false);
+export function AppleHealthCard({ language, labels, setup = false }: { language: AppLanguage; labels: Record<Exclude<AppleHealthKey, 'steps'>, string>; setup?: boolean }) {
+  const native = isNativeAppleHealth();
+  const [available, setAvailable] = useState<boolean | null>(null);
   const [enabled, setEnabled] = useState(isAppleHealthEnabled);
   const [readings, setReadings] = useState<Readings>({});
   const [busy, setBusy] = useState(false);
@@ -34,7 +35,7 @@ export function AppleHealthCard({ language, labels }: { language: AppLanguage; l
     let active = true;
     appleHealth.availability().then(({ available }) => {
       if (active) setAvailable(available);
-    }).catch(() => {});
+    }).catch(() => { if (active) { setAvailable(false); setError(true); } });
     return () => { active = false; request.current++; };
   }, []);
 
@@ -55,7 +56,7 @@ export function AppleHealthCard({ language, labels }: { language: AppLanguage; l
   }
 
   useEffect(() => {
-    if (!enabled || !available) return;
+    if (!enabled || !available || setup) return;
     const handleVisibility = () => {
       if (document.hidden) {
         request.current++;
@@ -69,7 +70,7 @@ export function AppleHealthCard({ language, labels }: { language: AppLanguage; l
       request.current++;
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [available, enabled]);
+  }, [available, enabled, setup]);
 
   async function changeEnabled() {
     const current = ++request.current;
@@ -94,7 +95,7 @@ export function AppleHealthCard({ language, labels }: { language: AppLanguage; l
     }
   }
 
-  if (!available) return null;
+  if (!native || (!setup && available !== true && !error)) return null;
   return (
     <section aria-label={title} className="rounded-[26px] p-4 sm:p-5 bg-white dark:bg-[#261E21] border border-[#302629]/10 dark:border-white/15">
       <div className="flex items-start gap-3">
@@ -105,13 +106,13 @@ export function AppleHealthCard({ language, labels }: { language: AppLanguage; l
         </div>
       </div>
       <div className="flex flex-wrap gap-2 mt-4">
-        <button type="button" onClick={changeEnabled} disabled={busy && !enabled} className="min-h-12 rounded-xl px-4 bg-[#A83B4E] text-white font-semibold disabled:opacity-60">
+        <button type="button" onClick={changeEnabled} disabled={available !== true || (busy && !enabled)} className="min-h-12 rounded-xl px-4 bg-[#A83B4E] text-white font-semibold disabled:opacity-60">
           {enabled ? disable : enable}
         </button>
-        {enabled && <button type="button" onClick={load} disabled={busy} className="min-h-12 rounded-xl px-4 border border-current font-semibold disabled:opacity-60">{refresh}</button>}
+        {enabled && !setup && <button type="button" onClick={load} disabled={busy} className="min-h-12 rounded-xl px-4 border border-current font-semibold disabled:opacity-60">{refresh}</button>}
       </div>
-      {error && <p role="alert" className="mt-3 text-sm">{failure}</p>}
-      {enabled && <>
+      {(error || (setup && available === false)) && <p role="alert" className="mt-3 text-sm">{failure}</p>}
+      {enabled && !setup && <>
         <p className="mt-4 text-xs text-[#6A5B60] dark:text-[#D2C0C5]">{recent}</p>
         <dl aria-busy={busy} className="grid grid-cols-2 lg:grid-cols-3 gap-2 mt-2">
           {APPLE_HEALTH_KEYS.map(key => {

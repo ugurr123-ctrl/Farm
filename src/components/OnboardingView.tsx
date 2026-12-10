@@ -190,9 +190,9 @@ export function OnboardingView({
     (preferSeniorMode ? pStr.seniorProfileLabel : oStr.roleOptions[careRole]);
 
   return (
-    <div className="min-h-[calc(100vh-2.5rem)] flex flex-col justify-between py-3 sm:py-5 max-w-5xl mx-auto">
+    <div className="min-h-[max(0px,calc(100dvh-3.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] flex flex-col justify-between py-3 sm:py-5 max-w-5xl mx-auto">
       {/* Clean Top Bar: Wordmark · Step Indicator · Language + Skip */}
-      <header className="flex items-center justify-between gap-3 pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-4">
         <div className="flex items-baseline gap-3 min-w-0">
           <span className="font-display text-2xl font-semibold tracking-tight text-[#D95765] dark:text-[#FFB3AC] whitespace-nowrap shrink-0">
             Famivelle
@@ -202,7 +202,7 @@ export function OnboardingView({
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <LanguageSwitcher
             language={settings.language}
             onChangeLanguage={onChangeLanguage}
@@ -212,7 +212,7 @@ export function OnboardingView({
             <button
               type="button"
               onClick={() => setStep(3)}
-              className="min-h-[42px] px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold text-[#6A5B60] dark:text-[#D2C0C5] hover:text-[#302629] dark:hover:text-[#FFF6F1] hover:bg-white dark:hover:bg-[#261E21] transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[42px] px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold text-[#6A5B60] dark:text-[#D2C0C5] hover:text-[#302629] dark:hover:text-[#FFF6F1] hover:bg-white dark:hover:bg-[#261E21] transition-colors max-w-full break-words"
             >
               {oStr.skipToSetup}
             </button>
@@ -220,7 +220,7 @@ export function OnboardingView({
             <button
               type="button"
               onClick={onSkip}
-              className="min-h-[42px] px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold text-[#6A5B60] dark:text-[#D2C0C5] hover:text-[#302629] dark:hover:text-[#FFF6F1] hover:bg-white dark:hover:bg-[#261E21] transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[42px] px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold text-[#6A5B60] dark:text-[#D2C0C5] hover:text-[#302629] dark:hover:text-[#FFF6F1] hover:bg-white dark:hover:bg-[#261E21] transition-colors max-w-full break-words"
             >
               {oStr.skipAll}
             </button>
@@ -785,7 +785,7 @@ export function OnboardingView({
       </div>
 
       {/* Thumb-Friendly Bottom Action Bar */}
-      <footer className="pt-6 pb-2 flex items-center justify-between gap-3">
+      <footer className="pt-6 pb-2 flex flex-wrap items-center justify-between gap-3">
         {step > 1 ? (
           <button
             type="button"

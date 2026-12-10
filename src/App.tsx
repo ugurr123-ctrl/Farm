@@ -1,5 +1,7 @@
-import { setDoseNotificationsEnabled, useDoseNotifications } from './utils/doseNotifications';
+import { isIOSNotifications, setDoseNotificationsEnabled, useDoseNotifications } from './utils/doseNotifications';
 import { setAppleHealthEnabled } from './utils/appleHealth';
+import { DevicePermissionsSetup } from './components/DevicePermissionsSetup';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, RotateCcw } from 'lucide-react';
@@ -65,6 +67,8 @@ import { HealthView } from './components/HealthView';
 import { CalendarView } from './components/CalendarView';
 import { ActiveSheetState, CareSheets } from './components/CareSheets';
 
+const permissionIntroKey = 'famivelle:ios-permissions-intro:v1';
+
 interface ToastState {
   id: number;
   message: string;
@@ -109,6 +113,7 @@ export default function App() {
   const [profileGateOpen, setProfileGateOpen] = useState<boolean>(
     initialUiView.profileGateOpen
   );
+  const [permissionsIntroSeen, setPermissionsIntroSeen] = useState(() => localStorage.getItem(permissionIntroKey) === '1');
   const [sheet, setSheet] = useState<ActiveSheetState>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -132,6 +137,13 @@ export default function App() {
   } = appState;
 
   const showOnboarding = !settings.onboardingCompleted;
+  const showDevicePermissions = isIOSNotifications() && !permissionsIntroSeen &&
+    !showOnboarding && !profileGateOpen && members.length > 0 && !hasSampleHousehold(appState);
+  function finishPermissionsIntro() {
+    localStorage.setItem(permissionIntroKey, '1');
+    setPermissionsIntroSeen(true);
+    window.scrollTo({ top: 0 });
+  }
   useDoseNotifications(medications, medicationHistory, settings.language, !showOnboarding && !hasSampleHousehold(appState));
 
   // Sync Dark Mode, Senior Mode, Language & RTL direction on root html element
@@ -139,7 +151,7 @@ export default function App() {
     document.documentElement.classList.toggle('dark', settings.darkMode);
     document.documentElement.classList.toggle(
       'senior-mode',
-      settings.seniorMode && !profileGateOpen && !showOnboarding
+      settings.seniorMode && !profileGateOpen && !showOnboarding && !showDevicePermissions
     );
     document.documentElement.lang = settings.language;
     document.documentElement.dir = settings.language === 'ar' ? 'rtl' : 'ltr';
@@ -149,6 +161,7 @@ export default function App() {
     settings.language,
     profileGateOpen,
     showOnboarding,
+    showDevicePermissions,
   ]);
 
   // Persist all changes to localStorage automatically
@@ -1113,6 +1126,8 @@ export default function App() {
   };
 
   const handleClearAllData = () => {
+    localStorage.removeItem(permissionIntroKey);
+    setPermissionsIntroSeen(false);
     setDoseNotificationsEnabled(false);
     setAppleHealthEnabled(false);
     clearFamivelleState();
@@ -1284,12 +1299,12 @@ export default function App() {
   ).length;
 
   return (
-    <div className="min-h-screen bg-[#FFF7F2] dark:bg-[#1B1517] text-[#302629] dark:text-[#FFF6F1] transition-colors duration-200">
+    <div className="min-h-dvh bg-[#FFF7F2] dark:bg-[#1B1517] text-[#302629] dark:text-[#FFF6F1] transition-colors duration-200">
       <main
-        className={`max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 ${
-          settings.seniorMode || profileGateOpen || showOnboarding
-            ? 'pb-12'
-            : 'pb-24'
+        className={`fv-safe-content max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 ${
+          settings.seniorMode || profileGateOpen || showOnboarding || showDevicePermissions
+            ? 'fv-safe-content--compact'
+            : ''
         }`}
       >
         {hasSampleHousehold(appState) && (
@@ -1302,7 +1317,9 @@ export default function App() {
             key={
               showOnboarding
                 ? 'onboarding'
-                : profileGateOpen
+                : showDevicePermissions
+                  ? 'device-permissions'
+                  : profileGateOpen
                   ? 'profiles'
                   : settings.seniorMode
                     ? 'senior'
@@ -1325,6 +1342,8 @@ export default function App() {
                 onSkip={handleSkipOnboarding}
                 onLoadSampleData={handleLoadSampleData}
               />
+            ) : showDevicePermissions ? (
+              <DevicePermissionsSetup language={settings.language} onContinue={finishPermissionsIntro} />
             ) : profileGateOpen ? (
               <ProfileGateView
                 members={members}
@@ -1682,7 +1701,7 @@ export default function App() {
             role="status"
             aria-live="polite"
             className={`fixed ${
-              settings.seniorMode || profileGateOpen || showOnboarding
+              settings.seniorMode || profileGateOpen || showOnboarding || showDevicePermissions
                 ? 'bottom-6'
                 : 'bottom-20'
             } left-1/2 -translate-x-1/2 z-50 pl-4 pr-3 py-2 rounded-2xl bg-[#302629] dark:bg-[#FFF6F1] text-[#FFF7F2] dark:text-[#302629] text-xs font-semibold shadow-lg shadow-[#302629]/20 inline-flex items-center gap-3 max-w-[92vw]`}
@@ -1784,7 +1803,7 @@ export default function App() {
       />
 
       {/* Four-Tab Bottom Navigation Bar — Hidden in Onboarding, simple Senior Mode & Profile Picker */}
-      {!settings.seniorMode && !profileGateOpen && !showOnboarding && (
+      {!settings.seniorMode && !profileGateOpen && !showOnboarding && !showDevicePermissions && (
         <BottomNav
           activeTab={activeTab}
           onSelectTab={(tab) => {
