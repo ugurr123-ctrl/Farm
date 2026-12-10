@@ -272,7 +272,7 @@ export function TodayView({
             <span aria-hidden="true">·</span>
             <></>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#302629] dark:text-[#FFF6F1] leading-tight mt-0.5 truncate">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#302629] dark:text-[#FFF6F1] leading-tight mt-0.5 text-pretty [overflow-wrap:anywhere]">
             {activeMember
               ? strings.todayHeadingFor(activeMember.name)
               : caregiverDisplayName
