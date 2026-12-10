@@ -22,7 +22,9 @@ async function act(user) {
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);
 }
 async function rows(table) { return Number(await one('select count(*) as value from public.'+table)); }
+await db.exec(await readFile(new URL('../migrations/20261210082500_famivelle_bulk_share.sql',import.meta.url),'utf8'));
 await db.exec('set role anon');
+await assert.rejects(() => db.query('select public.fv_set_all_sharing($1,$2,true)',[organizer,parent]), /permission denied/);
 await assert.rejects(() => rows('fv_groups'), /permission denied/);
 await act(organizer);
 const group = await one("select public.fv_create_family('Fictional family','Organizer') as value");
@@ -62,7 +64,18 @@ await db.query("delete from public.fv_shares where family_id=$1 and viewer_id=$2
 await act(organizer);
 assert.equal(await rows('fv_medication_plans'),0);
 await act(parent);
+await assert.rejects(() => db.query('select public.fv_set_all_sharing($1,$2,true)',[group,outsider]), /Choose another member/);
+await assert.rejects(() => db.query('select public.fv_set_all_sharing($1,$2,true)',[group,parent]), /Choose another member/);
 await db.query("insert into public.fv_shares(family_id,viewer_id,kind) values($1,$2,'dose_log')",[group,relative]);
+for (const flag of [true, true]) await db.query('select public.fv_set_all_sharing($1,$2,$3)',[group,organizer,flag]);
+await act(organizer);
+assert.equal(await rows('fv_medication_plans'),1);
+assert.equal(await rows('fv_dose_logs'),1);
+await act(parent);
+await db.query('select public.fv_set_all_sharing($1,$2,false)',[group,organizer]);
+await act(organizer);
+assert.equal(await rows('fv_medication_plans'),0);
+assert.equal(await rows('fv_dose_logs'),0);
 await act(relative);
 assert.equal(await rows('fv_dose_logs'),1);
 assert.equal(await rows('fv_medication_plans'),0);
@@ -72,4 +85,4 @@ assert.equal(await rows('fv_dose_logs'),0);
 await db.exec('reset role');
 assert.equal(await rows('fv_shares'),0);
 await db.close();
-console.log('Family authorization scenario passed: anonymous and outsider isolation, expired and reused tokens, independent read-only grants, revocation, and leave.');
+console.log('Family authorization scenario passed: anonymous and outsider isolation, expired and reused tokens, independent read-only grants, revocation, bulk sharing for only one recipient, and leave.');
