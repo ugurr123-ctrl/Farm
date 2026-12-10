@@ -84,6 +84,8 @@ workflows:
           app="$(find "$check/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
           test -n "$app"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "com.ugurbilgin.famivelle"
+          test -n "$(/usr/libexec/PlistBuddy -c 'Print :NSHealthShareUsageDescription' "$app/Info.plist")"
+          test -n "$(/usr/libexec/PlistBuddy -c 'Print :NSHealthUpdateUsageDescription' "$app/Info.plist")"
           codesign -d --entitlements :- "$app" > "$check/app-entitlements.plist"
           security cms -D -i "$app/embedded.mobileprovision" -o "$check/profile.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$check/app-entitlements.plist")" = true

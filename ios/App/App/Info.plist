@@ -35,6 +35,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Famivelle reads the steps and measurements you choose to show in My Apple Health on this device. It does not share them with your family or write to Apple Health. Famivelle, seçtiğiniz adım ve ölçüm verilerini bu cihazda Sağlık verilerim bölümünde gösterir. Bunları ailenizle paylaşmaz veya Apple Sağlık’a yazmaz.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Famivelle does not request permission to write to Apple Health. Famivelle, Apple Sağlık’a veri yazma izni istemez.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
