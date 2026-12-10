@@ -43,7 +43,6 @@ import {
   estimateDaysRemaining,
   formatScheduleSummary,
   isLowStock,
-  TODAY_ISO,
 } from '../utils/medicationHelpers';
 import { BottomSheet } from './BottomSheet';
 import { MemberAvatar } from './MemberAvatar';
@@ -111,6 +110,7 @@ export type ActiveSheetState =
   | { type: 'plan-picker'; limitReached?: boolean };
 
 interface CareSheetsProps {
+  todayIso: string;
   sheet: ActiveSheetState;
   onClose: () => void;
   onOpenSheet: (next: ActiveSheetState) => void;
@@ -207,6 +207,7 @@ interface CareSheetsProps {
   ) => void;
   onSelectPlanTier: (tier: PlanTier) => void;
   onReplayIntro: () => void;
+  onClearAllData: () => void;
 }
 
 const INPUT_CLASS =
@@ -216,6 +217,7 @@ const LABEL_CLASS =
   'block text-xs font-semibold text-[#302629] dark:text-[#FFF6F1] mb-1.5';
 
 export function CareSheets({
+  todayIso,
   sheet,
   onClose,
   onOpenSheet,
@@ -285,6 +287,7 @@ export function CareSheets({
   onJoinWithInviteCode,
   onSelectPlanTier,
   onReplayIntro,
+  onClearAllData,
 }: CareSheetsProps) {
   const strings = getStrings(settings.language);
   const ext = getExtendedStrings(settings.language);
@@ -302,6 +305,7 @@ export function CareSheets({
       <SettingsSheet
         settings={settings}
         memberCount={members.length}
+        onClearAllData={onClearAllData}
         onUpdateSettings={onUpdateSettings}
         onOpenPlanSheet={() => onOpenSheet({ type: 'plan-picker' })}
         onReplayIntro={() => {
@@ -448,10 +452,6 @@ export function CareSheets({
     return (
       <FamilyMemberFormSheet
         language={settings.language}
-        householdInviteCode={familyCircle.inviteCode}
-        onSwitchToInviteCode={() =>
-          onOpenSheet({ type: 'family-invite', initialTab: 'join' })
-        }
         onClose={onClose}
         onSubmit={(member) => {
           onAddMember(member);
@@ -480,9 +480,10 @@ export function CareSheets({
   }
 
   if (sheet.type === 'wellness-checkin') {
-    const todayCheckIns = wellnessCheckIns.filter((c) => c.date === TODAY_ISO);
+    const todayCheckIns = wellnessCheckIns.filter((c) => c.date === todayIso);
     return (
       <WellnessCheckInSheet
+        key={todayIso}
         language={settings.language}
         members={members}
         defaultMemberId={sheet.memberId}
@@ -521,6 +522,7 @@ export function CareSheets({
   if (sheet.type === 'add-appointment') {
     return (
       <AddAppointmentSheet
+        todayIso={todayIso}
         language={settings.language}
         members={members}
         defaultDate={sheet.defaultDate}
@@ -908,7 +910,7 @@ export function CareSheets({
     if (!member) return null;
     const memberMeds = medications.filter((m) => m.memberId === member.id);
     const todayCheckIn = wellnessCheckIns.find(
-      (c) => c.memberId === member.id && c.date === TODAY_ISO
+      (c) => c.memberId === member.id && c.date === todayIso
     );
 
     const memberMeta = [
@@ -1055,16 +1057,6 @@ export function CareSheets({
           <div className="flex gap-2.5">
             <button
               type="button"
-              onClick={() =>
-                onOpenSheet({ type: 'sharing-permissions', memberId: member.id })
-              }
-              className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 rounded-2xl bg-[#FFF1E8] dark:bg-[#34282C] text-[#B83D4C] dark:text-[#FFB3AC] text-xs font-semibold hover:bg-[#FFD4B8]/70 dark:hover:bg-[#49252B] transition-colors whitespace-nowrap"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              <span>{ext.careRoles[member.careRole]}</span>
-            </button>
-            <button
-              type="button"
               onClick={() => {
                 onJumpToMemberSchedule(member.id);
                 onClose();
@@ -1083,6 +1075,7 @@ export function CareSheets({
 }
 
 function AddAppointmentSheet({
+  todayIso,
   language,
   members,
   defaultDate,
@@ -1090,6 +1083,7 @@ function AddAppointmentSheet({
   onClose,
   onSubmit,
 }: {
+  todayIso: string;
   language: AppSettings['language'];
   members: FamilyMember[];
   defaultDate?: string;
@@ -1108,7 +1102,8 @@ function AddAppointmentSheet({
   const [title, setTitle] = useState('');
   const [doctor, setDoctor] = useState('');
   const [specialty, setSpecialty] = useState('');
-  const [date, setDate] = useState(defaultDate || TODAY_ISO);
+  const [chosenDate, setDate] = useState<string | undefined>(defaultDate);
+  const date = chosenDate ?? todayIso;
   const [time, setTime] = useState('10:00 AM');
   const [location, setLocation] = useState('');
   const [error, setError] = useState('');

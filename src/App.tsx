@@ -7,12 +7,9 @@ import {
   Appointment,
   AppSettings,
   CareRole,
-  DeviceHealthSyncSettings,
   FamilyActivityItem,
-  FamilyInvite,
   FamilyMember,
   FamilyReminder,
-  HealthAppProvider,
   HealthHistoryItem,
   MedicalDocument,
   Medication,
@@ -32,14 +29,14 @@ import {
 } from './types/famivelle';
 import {
   DEFAULT_PERMISSIONS_BY_ROLE,
-  generateFamilyInviteCode,
   PLAN_LIMITS,
 } from './data/sampleData';
 import {
   buildDailyDoseSlots,
   computeSnoozeUntilLabel,
   formatNowTimeLabel,
-  TODAY_ISO,
+  getLocalDateIso,
+  useLocalDateIso,
 } from './utils/medicationHelpers';
 import {
   clearFamivelleState,
@@ -52,10 +49,9 @@ import {
   saveUiViewState,
 } from './utils/storage';
 import { getStrings } from './utils/i18n';
+import { sanitizePublicState, hasSampleHousehold, sampleLabel } from './utils/publicRelease';
 import { getExtendedStrings } from './utils/i18nExtended';
 import { getCharacterStrings } from './utils/characterI18n';
-import { getConnectStrings } from './utils/connectI18n';
-import { getPlanStrings } from './utils/planI18n';
 import { getOnboardingStrings } from './utils/onboardingI18n';
 import { BottomNav } from './components/BottomNav';
 import { TodayView } from './components/TodayView';
@@ -87,13 +83,13 @@ function makeActivity(
     category,
     summary,
     timestampLabel: formatNowTimeLabel(),
-    date: TODAY_ISO,
+    date: getLocalDateIso(),
   };
 }
 
 export default function App() {
   const [appState, setAppState] = useState<PersistedFamivelleState>(() =>
-    loadFamivelleState()
+    sanitizePublicState(loadFamivelleState())
   );
   const initialUiView = useMemo(
     () => loadUiViewState(appState.members.map((m) => m.id)),
@@ -186,18 +182,16 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const todayIso = useLocalDateIso();
   const todayDoseSlots = useMemo(
-    () => buildDailyDoseSlots(medications, medicationHistory, TODAY_ISO),
-    [medications, medicationHistory]
+    () => buildDailyDoseSlots(medications, medicationHistory, todayIso),
+    [medications, medicationHistory, todayIso]
   );
 
   const strings = getStrings(settings.language);
   const ext = getExtendedStrings(settings.language);
   const charStr = getCharacterStrings(settings.language);
-  const cStr = getConnectStrings(settings.language);
-  const pStr = getPlanStrings(settings.language);
   const oStr = getOnboardingStrings(settings.language);
-  const maxMembersForPlan = PLAN_LIMITS[settings.planTier];
 
   const caregiverActor =
     settings.caregiverName.trim() || members[0]?.name || 'Famivelle';
@@ -228,47 +222,11 @@ export default function App() {
     }));
   };
 
-  const handleSelectPlanTier = (tier: PlanTier) => {
-    setAppState((prev) => ({
-      ...prev,
-      settings: {
-        ...prev.settings,
-        planTier: tier,
-      },
-    }));
-    showToast(pStr.toastPlanChanged(pStr.plans[tier].name, PLAN_LIMITS[tier]));
-  };
-
+  const handleSelectPlanTier = () => {};
   const openAddMemberWithPlanCheck = useCallback(() => {
-    if (members.length >= maxMembersForPlan) {
-      setSheet({ type: 'plan-picker', limitReached: true });
-      showToast(
-        pStr.toastLimitReached(
-          pStr.plans[settings.planTier].name,
-          maxMembersForPlan
-        )
-      );
-      return;
-    }
     setSheet({ type: 'add-member' });
-  }, [members.length, maxMembersForPlan, pStr, settings.planTier, showToast]);
-
-  const openInviteWithPlanCheck = useCallback(
-    (initialTab?: 'share' | 'join') => {
-      if (members.length >= maxMembersForPlan) {
-        setSheet({ type: 'plan-picker', limitReached: true });
-        showToast(
-          pStr.toastLimitReached(
-            pStr.plans[settings.planTier].name,
-            maxMembersForPlan
-          )
-        );
-        return;
-      }
-      setSheet({ type: 'family-invite', initialTab });
-    },
-    [members.length, maxMembersForPlan, pStr, settings.planTier, showToast]
-  );
+  }, []);
+  const openInviteWithPlanCheck = () => {};
 
   // Undo any medication history record & restore stock if it was taken
   const handleUndoRecord = useCallback(
@@ -427,8 +385,19 @@ export default function App() {
     [recordSlotStatus]
   );
 
+  const handleOpenSnooze = (slot: ScheduledDoseSlot) => {
+    if (slot.date === getLocalDateIso()) setSheet({ type: 'snooze-dose', slot });
+  };
+  const handleTodayDoseTaken = (slot: ScheduledDoseSlot) => {
+    if (slot.date === getLocalDateIso()) handleMarkDoseTaken(slot);
+  };
+  const handleTodayDoseSkipped = (slot: ScheduledDoseSlot) => {
+    if (slot.date === getLocalDateIso()) handleMarkDoseSkipped(slot);
+  };
+
   const handleConfirmSnooze = useCallback(
     (slot: ScheduledDoseSlot, minutes: number, note: string) => {
+      if (slot.date !== getLocalDateIso()) return;
       const until = computeSnoozeUntilLabel(slot.scheduledTime24, minutes);
       recordSlotStatus(slot, 'snoozed', {
         snoozedUntil: until,
@@ -452,7 +421,7 @@ export default function App() {
           medicationName: med.name,
           dosage: med.dosage,
           memberId: med.memberId,
-          date: TODAY_ISO,
+          date: getLocalDateIso(),
           scheduledTime: 'PRN',
           status: 'taken',
           recordedAtLabel: nowLabel,
@@ -605,16 +574,6 @@ export default function App() {
 
   // Family Members
   const handleAddMember = (newMember: Omit<FamilyMember, 'id'>) => {
-    if (members.length >= maxMembersForPlan) {
-      setSheet({ type: 'plan-picker', limitReached: true });
-      showToast(
-        pStr.toastLimitReached(
-          pStr.plans[settings.planTier].name,
-          maxMembersForPlan
-        )
-      );
-      return;
-    }
     const created: FamilyMember = {
       ...newMember,
       id: `member-${Date.now()}`,
@@ -692,14 +651,15 @@ export default function App() {
     note: string;
   }) => {
     const nowLabel = formatNowTimeLabel();
+    const checkInDate = getLocalDateIso();
     setAppState((prev) => {
       const existing = prev.wellnessCheckIns.find(
-        (c) => c.memberId === data.memberId && c.date === TODAY_ISO
+        (c) => c.memberId === data.memberId && c.date === checkInDate
       );
       const nextCheckIn: WellnessCheckIn = {
         id: existing?.id ?? `chk-${Date.now()}`,
         memberId: data.memberId,
-        date: TODAY_ISO,
+        date: checkInDate,
         mood: data.mood,
         energy: data.energy,
         hydrationCups: data.hydrationCups,
@@ -707,7 +667,7 @@ export default function App() {
         updatedAtLabel: nowLabel,
       };
       const filtered = prev.wellnessCheckIns.filter(
-        (c) => !(c.memberId === data.memberId && c.date === TODAY_ISO)
+        (c) => !(c.memberId === data.memberId && c.date === checkInDate)
       );
       const actor = getActorName(data.memberId, prev.members);
       const act = makeActivity(
@@ -1150,17 +1110,21 @@ export default function App() {
     clearFamivelleState();
     setAppState(
       getDefaultFamivelleState({
-        ...settings,
+        language: settings.language,
+        planTier: 'extended',
         onboardingCompleted: false,
       })
     );
     setSelectedMemberId('all');
+    setActiveTab('today');
+    setHealthSubTab('vitals');
     setProfileGateOpen(true);
     showToast(charStr.startFresh);
   };
 
   const handleLoadSampleData = () => {
-    setAppState(getSampleFamivelleState(settings));
+    if (members.length > 0) return;
+    setAppState(sanitizePublicState(getSampleFamivelleState(settings)));
     setSelectedMemberId('all');
     setProfileGateOpen(false);
     setActiveTab('today');
@@ -1253,7 +1217,7 @@ export default function App() {
         settings: {
           ...prev.settings,
           caregiverName: result.name,
-          planTier: result.planTier,
+          planTier: 'extended',
           seniorMode: result.preferSeniorMode,
           onboardingCompleted: true,
         },
@@ -1302,357 +1266,8 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Phone Health App Sync & Permissions (Local Web Preview)
-  const handleConnectAndSyncHealth = (
-    provider: HealthAppProvider,
-    permissions: Record<VitalType, boolean>,
-    shareWithFamily: boolean,
-    autoSync: boolean,
-    targetMemberId: string
-  ) => {
-    const nowLabel = formatNowTimeLabel();
-    const providerLabel = cStr.sourceLabels[provider];
-    let createdCount = 0;
-
-    setAppState((prev) => {
-      const targetMembers =
-        targetMemberId === 'all'
-          ? prev.members
-          : prev.members.filter((m) => m.id === targetMemberId);
-
-      const newVitals: VitalRecord[] = [];
-      const baseTs = Date.now();
-      let idx = 0;
-
-      targetMembers.forEach((member, mIdx) => {
-        const seed = (mIdx * 7 + (member.name.charCodeAt(0) || 3)) % 11;
-
-        if (permissions.heart_rate) {
-          newVitals.push({
-            id: `vr-sync-${baseTs}-${idx++}`,
-            memberId: member.id,
-            type: 'heart_rate',
-            value: 66 + ((seed * 3 + Math.floor(Math.random() * 6)) % 18),
-            unit: 'bpm',
-            date: TODAY_ISO,
-            timeLabel: nowLabel,
-            context: providerLabel,
-            source: provider,
-          });
-        }
-        if (permissions.blood_pressure) {
-          newVitals.push({
-            id: `vr-sync-${baseTs}-${idx++}`,
-            memberId: member.id,
-            type: 'blood_pressure',
-            value: 114 + ((seed * 2 + Math.floor(Math.random() * 5)) % 14),
-            secondaryValue: 73 + ((seed + Math.floor(Math.random() * 4)) % 9),
-            unit: 'mmHg',
-            date: TODAY_ISO,
-            timeLabel: nowLabel,
-            context: providerLabel,
-            source: provider,
-          });
-        }
-        if (permissions.blood_glucose) {
-          newVitals.push({
-            id: `vr-sync-${baseTs}-${idx++}`,
-            memberId: member.id,
-            type: 'blood_glucose',
-            value: 90 + ((seed * 3 + Math.floor(Math.random() * 8)) % 20),
-            unit: 'mg/dL',
-            date: TODAY_ISO,
-            timeLabel: nowLabel,
-            context: providerLabel,
-            source: provider,
-          });
-        }
-        if (permissions.temperature) {
-          const isC = prev.settings.temperatureUnit === '°C';
-          const tempVal = isC
-            ? Number((36.4 + ((seed % 5) * 0.1)).toFixed(1))
-            : Number((97.6 + ((seed % 6) * 0.15)).toFixed(1));
-          newVitals.push({
-            id: `vr-sync-${baseTs}-${idx++}`,
-            memberId: member.id,
-            type: 'temperature',
-            value: tempVal,
-            unit: isC ? '°C' : '°F',
-            date: TODAY_ISO,
-            timeLabel: nowLabel,
-            context: providerLabel,
-            source: provider,
-          });
-        }
-        if (permissions.weight) {
-          const isKg = prev.settings.weightUnit === 'kg';
-          const weightVal = isKg
-            ? Number((62 + (seed % 14) + 0.2).toFixed(1))
-            : Number((136 + (seed % 28) + 0.4).toFixed(1));
-          newVitals.push({
-            id: `vr-sync-${baseTs}-${idx++}`,
-            memberId: member.id,
-            type: 'weight',
-            value: weightVal,
-            unit: isKg ? 'kg' : 'lbs',
-            date: TODAY_ISO,
-            timeLabel: nowLabel,
-            context: providerLabel,
-            source: provider,
-          });
-        }
-      });
-
-      createdCount = newVitals.length;
-      const syncedIds = new Set(targetMembers.map((m) => m.id));
-      const nextMembers = prev.members.map((m) =>
-        syncedIds.has(m.id)
-          ? { ...m, syncedSource: provider, sharesVitals: shareWithFamily ? true : m.sharesVitals }
-          : m
-      );
-
-      const act = makeActivity(
-        targetMembers[0]?.id ?? 'household',
-        caregiverActor,
-        'health',
-        `${providerLabel}: ${newVitals.length}`
-      );
-
-      return {
-        ...prev,
-        settings: {
-          ...prev.settings,
-          healthSync: {
-            connected: true,
-            provider,
-            lastSyncedAt: nowLabel,
-            shareWithFamily,
-            autoSync,
-            permissions,
-          },
-        },
-        members: nextMembers,
-        vitalRecords: [...newVitals, ...prev.vitalRecords],
-        familyActivity: [act, ...prev.familyActivity],
-      };
-    });
-
-    if (createdCount > 0) {
-      showToast(cStr.toastHealthSynced(createdCount));
-    } else {
-      showToast(cStr.toastHealthConnected(providerLabel));
-    }
-  };
-
-  const handleUpdateHealthSync = (nextHealthSync: DeviceHealthSyncSettings) => {
-    setAppState((prev) => ({
-      ...prev,
-      settings: {
-        ...prev.settings,
-        healthSync: nextHealthSync,
-      },
-    }));
-  };
-
-  const handleDisconnectHealthSync = () => {
-    setAppState((prev) => ({
-      ...prev,
-      settings: {
-        ...prev.settings,
-        healthSync: {
-          ...prev.settings.healthSync,
-          connected: false,
-        },
-      },
-    }));
-    showToast(cStr.toastHealthDisconnected);
-  };
-
-  // Family Invite Code & Circle Connection
-  const handleCopyInviteCode = (code: string) => {
-    showToast(cStr.toastCodeCopied(code));
-  };
-
-  const handleRegenerateInviteCode = () => {
-    const nextCode = generateFamilyInviteCode();
-    setAppState((prev) => ({
-      ...prev,
-      familyCircle: {
-        ...prev.familyCircle,
-        inviteCode: nextCode,
-      },
-    }));
-    showToast(cStr.toastCodeRegenerated(nextCode));
-  };
-
-  const handleCreateFamilyInvite = (data: {
-    recipientName: string;
-    relationship: string;
-    careRole: CareRole;
-    avatarUrl?: string;
-    avatarBg: string;
-    accentColor: string;
-    sharesVitals: boolean;
-  }) => {
-    if (members.length >= maxMembersForPlan) {
-      setSheet({ type: 'plan-picker', limitReached: true });
-      showToast(
-        pStr.toastLimitReached(
-          pStr.plans[settings.planTier].name,
-          maxMembersForPlan
-        )
-      );
-      return;
-    }
-    const code = generateFamilyInviteCode();
-    const memberId = `member-${Date.now()}`;
-    const inviteId = `inv-${Date.now()}`;
-
-    const newMember: FamilyMember = {
-      id: memberId,
-      name: data.recipientName,
-      relationship: data.relationship,
-      age: 0,
-      bloodType: '',
-      avatarUrl: data.avatarUrl,
-      avatarBg: data.avatarBg,
-      accentColor: data.accentColor,
-      primaryDoctor: '',
-      pharmacy: '',
-      emergencyPhone: '',
-      allergies: [],
-      careNote: '',
-      careRole: data.careRole,
-      permissions: { ...DEFAULT_PERMISSIONS_BY_ROLE[data.careRole] },
-      connectionStatus: 'invited',
-      inviteCodeUsed: code,
-      sharesVitals: data.sharesVitals,
-    };
-
-    const newInvite: FamilyInvite = {
-      id: inviteId,
-      code,
-      recipientName: data.recipientName,
-      relationship: data.relationship,
-      careRole: data.careRole,
-      status: 'pending',
-      createdAt: formatNowTimeLabel(),
-      memberId,
-    };
-
-    setAppState((prev) => ({
-      ...prev,
-      members: [...prev.members, newMember],
-      familyCircle: {
-        ...prev.familyCircle,
-        invites: [newInvite, ...prev.familyCircle.invites],
-      },
-      familyActivity: [
-        makeActivity(
-          memberId,
-          caregiverActor,
-          'sharing',
-          `${data.recipientName} (${code})`
-        ),
-        ...prev.familyActivity,
-      ],
-    }));
-
-    showToast(cStr.toastInviteCreated(data.recipientName, code));
-  };
-
-  const handleAcceptInvitePreview = (inviteId: string) => {
-    let linkedName = '';
-    setAppState((prev) => {
-      const target = prev.familyCircle.invites.find((i) => i.id === inviteId);
-      if (!target) return prev;
-      linkedName = target.recipientName;
-
-      const nextInvites: FamilyInvite[] = prev.familyCircle.invites.map((inv) =>
-        inv.id === inviteId ? { ...inv, status: 'accepted' } : inv
-      );
-
-      const nextMembers: FamilyMember[] = prev.members.map((m) =>
-        m.id === target.memberId ? { ...m, connectionStatus: 'connected' } : m
-      );
-
-      return {
-        ...prev,
-        members: nextMembers,
-        familyCircle: {
-          ...prev.familyCircle,
-          invites: nextInvites,
-        },
-        familyActivity: [
-          makeActivity(
-            target.memberId ?? 'household',
-            target.recipientName,
-            'sharing',
-            `${target.recipientName} · ${target.code}`
-          ),
-          ...prev.familyActivity,
-        ],
-      };
-    });
-
-    if (linkedName) {
-      showToast(cStr.toastMemberLinked(linkedName));
-    }
-  };
-
-  const handleJoinWithInviteCode = (
-    code: string,
-    memberData: Omit<FamilyMember, 'id'>
-  ) => {
-    if (members.length >= maxMembersForPlan) {
-      setSheet({ type: 'plan-picker', limitReached: true });
-      showToast(
-        pStr.toastLimitReached(
-          pStr.plans[settings.planTier].name,
-          maxMembersForPlan
-        )
-      );
-      return;
-    }
-    const memberId = `member-${Date.now()}`;
-    const created: FamilyMember = {
-      ...memberData,
-      id: memberId,
-      connectionStatus: 'connected',
-      inviteCodeUsed: code,
-    };
-
-    const acceptedInvite: FamilyInvite = {
-      id: `inv-${Date.now()}`,
-      code,
-      recipientName: created.name,
-      relationship: created.relationship,
-      careRole: created.careRole,
-      status: 'accepted',
-      createdAt: formatNowTimeLabel(),
-      memberId,
-    };
-
-    setAppState((prev) => ({
-      ...prev,
-      members: [...prev.members, created],
-      familyCircle: {
-        ...prev.familyCircle,
-        invites: [acceptedInvite, ...prev.familyCircle.invites],
-      },
-      familyActivity: [
-        makeActivity(
-          memberId,
-          created.name,
-          'sharing',
-          `${created.name} · ${code}`
-        ),
-        ...prev.familyActivity,
-      ],
-    }));
-
-    showToast(cStr.toastMemberLinked(created.name));
-  };
+  // Unsupported preview-only features are not available in public builds.
+  const unavailable = () => {};
 
   const remainingDosesCount = todayDoseSlots.filter(
     (s) => s.status === 'pending' || s.status === 'snoozed'
@@ -1667,6 +1282,11 @@ export default function App() {
             : 'pb-24'
         }`}
       >
+        {hasSampleHousehold(appState) && (
+          <p role="note" className="mb-3 rounded-2xl border border-[#D95765]/30 bg-[#FFF1E8] px-4 py-3 text-sm font-semibold text-[#7B303C] dark:bg-[#34282C] dark:text-[#FFB3AC]">
+            {sampleLabel(settings.language)}
+          </p>
+        )}
         <AnimatePresence mode="wait">
           <motion.div
             key={
@@ -1722,8 +1342,8 @@ export default function App() {
                 }}
                 onAddProfile={openAddMemberWithPlanCheck}
                 onSelectPlanTier={handleSelectPlanTier}
-                onOpenPlanSheet={() => setSheet({ type: 'plan-picker' })}
-                onOpenInviteJoin={() => openInviteWithPlanCheck('join')}
+                onOpenPlanSheet={unavailable}
+                onOpenInviteJoin={unavailable}
                 onChangeLanguage={(lang) =>
                   handleUpdateSettings({ ...settings, language: lang })
                 }
@@ -1732,6 +1352,7 @@ export default function App() {
               />
             ) : settings.seniorMode ? (
               <SeniorTodayView
+                todayIso={todayIso}
                 members={members}
                 settings={settings}
                 selectedMemberId={selectedMemberId}
@@ -1739,21 +1360,14 @@ export default function App() {
                 doseSlots={todayDoseSlots}
                 appointments={appointments}
                 vitalRecords={vitalRecords}
-                onMarkDoseTaken={handleMarkDoseTaken}
-                onOpenSnoozeSlot={(slot) =>
-                  setSheet({ type: 'snooze-dose', slot })
-                }
+                onMarkDoseTaken={handleTodayDoseTaken}
+                onOpenSnoozeSlot={handleOpenSnooze}
                 onUndoRecord={handleUndoRecord}
                 onInspectAppointment={(apt) =>
                   setSheet({ type: 'appointment-detail', aptId: apt.id })
                 }
                 onOpenAddMember={openAddMemberWithPlanCheck}
-                onOpenHealthSync={() =>
-                  setSheet({
-                    type: 'health-sync',
-                    defaultMemberId: selectedMemberId,
-                  })
-                }
+                onOpenHealthSync={unavailable}
                 onExitSeniorMode={() =>
                   handleUpdateSettings({ ...settings, seniorMode: false })
                 }
@@ -1762,6 +1376,7 @@ export default function App() {
               <>
                 {activeTab === 'today' && (
                   <TodayView
+                    todayIso={todayIso}
                     members={members}
                     settings={settings}
                     familyCircle={familyCircle}
@@ -1774,11 +1389,9 @@ export default function App() {
                     vitalRecords={vitalRecords}
                     selectedMemberId={selectedMemberId}
                     onSelectMember={setSelectedMemberId}
-                    onMarkDoseTaken={handleMarkDoseTaken}
-                    onMarkDoseSkipped={handleMarkDoseSkipped}
-                    onOpenSnoozeSlot={(slot) =>
-                      setSheet({ type: 'snooze-dose', slot })
-                    }
+                    onMarkDoseTaken={handleTodayDoseTaken}
+                    onMarkDoseSkipped={handleTodayDoseSkipped}
+                    onOpenSnoozeSlot={handleOpenSnooze}
                     onUndoRecord={handleUndoRecord}
                     onLogPrnDose={handleLogPrnDose}
                     onInspectMedication={(med) =>
@@ -1789,12 +1402,7 @@ export default function App() {
                     }
                     onOpenAddMember={openAddMemberWithPlanCheck}
                     onOpenInviteSheet={openInviteWithPlanCheck}
-                    onOpenHealthSync={() =>
-                      setSheet({
-                        type: 'health-sync',
-                        defaultMemberId: selectedMemberId,
-                      })
-                    }
+                    onOpenHealthSync={unavailable}
                     onEnterSeniorMode={() => {
                       handleUpdateSettings({ ...settings, seniorMode: true });
                       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1849,12 +1457,13 @@ export default function App() {
                       setProfileGateOpen(true);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    onOpenPlanSheet={() => setSheet({ type: 'plan-picker' })}
+                    onOpenPlanSheet={unavailable}
                   />
                 )}
 
                 {activeTab === 'family' && (
                   <FamilyView
+                    todayIso={todayIso}
                     members={members}
                     familyCircle={familyCircle}
                     settings={settings}
@@ -1876,13 +1485,8 @@ export default function App() {
                     onViewMemberSchedule={handleJumpToMemberSchedule}
                     onOpenAddMember={openAddMemberWithPlanCheck}
                     onOpenInviteSheet={openInviteWithPlanCheck}
-                    onCopyInviteCode={handleCopyInviteCode}
-                    onOpenHealthSync={() =>
-                      setSheet({
-                        type: 'health-sync',
-                        defaultMemberId: selectedMemberId,
-                      })
-                    }
+                    onCopyInviteCode={unavailable}
+                    onOpenHealthSync={unavailable}
                     onOpenAddMedicationForMember={(memberId) =>
                       openMemberScopedSheet({
                         type: 'add-medication',
@@ -1897,17 +1501,12 @@ export default function App() {
                     }
                     onToggleCareTask={handleToggleCareTask}
                     onDeleteCareTask={handleDeleteCareTask}
-                    onOpenSharingPermissions={(memberId) =>
-                      openMemberScopedSheet({
-                        type: 'sharing-permissions',
-                        memberId,
-                      })
-                    }
+                    onOpenSharingPermissions={unavailable}
                     onInspectMedication={(med) =>
                       setSheet({ type: 'medication-detail', medId: med.id })
                     }
                     onOpenSettings={() => setSheet({ type: 'settings' })}
-                    onOpenPlanSheet={() => setSheet({ type: 'plan-picker' })}
+                    onOpenPlanSheet={unavailable}
                     onClearAllData={handleClearAllData}
                     onLoadSampleData={handleLoadSampleData}
                   />
@@ -2001,17 +1600,13 @@ export default function App() {
                     onOpenEditDocument={(doc) =>
                       setSheet({ type: 'edit-document', documentId: doc.id })
                     }
-                    onOpenHealthSync={() =>
-                      setSheet({
-                        type: 'health-sync',
-                        defaultMemberId: selectedMemberId,
-                      })
-                    }
+                    onOpenHealthSync={unavailable}
                   />
                 )}
 
                 {activeTab === 'calendar' && (
                   <CalendarView
+                    todayIso={todayIso}
                     members={members}
                     settings={settings}
                     selectedMemberId={selectedMemberId}
@@ -2029,9 +1624,7 @@ export default function App() {
                     }
                     onMarkDoseTaken={handleMarkDoseTaken}
                     onMarkDoseSkipped={handleMarkDoseSkipped}
-                    onOpenSnoozeSlot={(slot) =>
-                      setSheet({ type: 'snooze-dose', slot })
-                    }
+                    onOpenSnoozeSlot={handleOpenSnooze}
                     onUndoRecord={handleUndoRecord}
                     onToggleCareTask={handleToggleCareTask}
                     onToggleReminder={handleToggleReminder}
@@ -2107,7 +1700,8 @@ export default function App() {
 
       {/* Interactive Bottom Sheets */}
       <CareSheets
-        sheet={sheet}
+        todayIso={todayIso}
+        sheet={sheet && !['health-sync','family-invite','plan-picker','sharing-permissions'].includes(sheet.type) && (sheet.type !== 'snooze-dose' || sheet.slot.date === todayIso) ? sheet : null}
         onClose={() => setSheet(null)}
         onOpenSheet={(next) => setSheet(next)}
         settings={settings}
@@ -2166,16 +1760,17 @@ export default function App() {
         onAddCareTask={handleAddCareTask}
         onUpdateRoleAndPermissions={handleUpdateRoleAndPermissions}
         onJumpToMemberSchedule={handleJumpToMemberSchedule}
-        onConnectAndSyncHealth={handleConnectAndSyncHealth}
-        onUpdateHealthSync={handleUpdateHealthSync}
-        onDisconnectHealthSync={handleDisconnectHealthSync}
-        onCopyInviteCode={handleCopyInviteCode}
-        onRegenerateInviteCode={handleRegenerateInviteCode}
-        onCreateFamilyInvite={handleCreateFamilyInvite}
-        onAcceptInvitePreview={handleAcceptInvitePreview}
-        onJoinWithInviteCode={handleJoinWithInviteCode}
+        onConnectAndSyncHealth={unavailable}
+        onUpdateHealthSync={unavailable}
+        onDisconnectHealthSync={unavailable}
+        onCopyInviteCode={unavailable}
+        onRegenerateInviteCode={unavailable}
+        onCreateFamilyInvite={unavailable}
+        onAcceptInvitePreview={unavailable}
+        onJoinWithInviteCode={unavailable}
         onSelectPlanTier={handleSelectPlanTier}
         onReplayIntro={handleReplayIntro}
+        onClearAllData={handleClearAllData}
       />
 
       {/* Four-Tab Bottom Navigation Bar — Hidden in Onboarding, simple Senior Mode & Profile Picker */}

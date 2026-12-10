@@ -8,7 +8,8 @@ import {
 import { getStrings } from './i18n';
 import { getExtendedStrings } from './i18nExtended';
 
-export const TODAY_ISO = '2026-12-06'; // Sunday, December 6, 2026
+import { addLocalDaysIso, formatLocalWeekdayShort, getLocalDateIso, parseLocalDateIso } from './localDate';
+export { addLocalDaysIso, formatLocalWeekdayShort, getLocalDateIso, parseLocalDateIso, useLocalDateIso } from './localDate';
 
 export const DAY_SHORT_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -29,8 +30,7 @@ export function getTimeOfDay(time24: string): TimeOfDay {
 }
 
 export function getDayOfWeekFromIso(dateIso: string): number {
-  const [y, m, d] = dateIso.split('-').map(Number);
-  return new Date(y, m - 1, d).getDay();
+  return parseLocalDateIso(dateIso).getDay();
 }
 
 export function isMedicationScheduledOnDate(
@@ -58,11 +58,7 @@ export function formatScheduleSummary(
   }
   const daysText = [...med.daysOfWeek]
     .sort((a, b) => a - b)
-    .map((d) =>
-      new Date(2026, 11, 6 + d).toLocaleDateString(strings.locale, {
-        weekday: 'short',
-      })
-    )
+    .map((d) => formatLocalWeekdayShort(strings.locale, d))
     .join(', ');
   return `${daysText || ext.customDays} · ${timesText}`;
 }
@@ -85,7 +81,7 @@ export function isLowStock(med: Medication): boolean {
 export function buildDailyDoseSlots(
   medications: Medication[],
   history: MedicationRecord[],
-  dateIso: string = TODAY_ISO
+  dateIso: string = getLocalDateIso()
 ): ScheduledDoseSlot[] {
   const slots: ScheduledDoseSlot[] = [];
 
@@ -152,14 +148,18 @@ export function computeSnoozeUntilLabel(
 
 export function formatHistoryDateLabel(
   dateIso: string,
-  language: AppLanguage = 'en'
+  language: AppLanguage = 'en',
+  todayIso: string = getLocalDateIso()
 ): string {
   const strings = getStrings(language);
   const ext = getExtendedStrings(language);
-  if (dateIso === TODAY_ISO) return ext.today;
-  if (dateIso === '2026-12-05') return ext.yesterday;
-  const [y, m, d] = dateIso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(strings.locale, {
+  const recordDate = parseLocalDateIso(dateIso);
+  if (!Number.isFinite(recordDate.getTime())) return dateIso;
+  if (Number.isFinite(parseLocalDateIso(todayIso).getTime())) {
+    if (dateIso === todayIso) return ext.today;
+    if (dateIso === addLocalDaysIso(todayIso, -1)) return ext.yesterday;
+  }
+  return recordDate.toLocaleDateString(strings.locale, {
     month: 'short',
     day: 'numeric',
   });

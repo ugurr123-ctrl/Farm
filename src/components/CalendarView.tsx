@@ -25,7 +25,7 @@ import {
   ScheduledDoseSlot,
   SharedCareTask,
 } from '../types/famivelle';
-import { buildDailyDoseSlots, TODAY_ISO } from '../utils/medicationHelpers';
+import { buildDailyDoseSlots, formatLocalWeekdayShort, parseLocalDateIso } from '../utils/medicationHelpers';
 import { getStrings } from '../utils/i18n';
 import { getExtendedStrings } from '../utils/i18nExtended';
 import { MemberAvatar } from './MemberAvatar';
@@ -38,6 +38,7 @@ type CalendarFilter =
   | 'reminders';
 
 interface CalendarViewProps {
+  todayIso: string;
   members: FamilyMember[];
   settings: AppSettings;
   selectedMemberId: string;
@@ -68,8 +69,7 @@ function toIsoDate(year: number, monthIndex: number, day: number) {
 }
 
 function formatReadableDate(iso: string, locale: string) {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(locale, {
+  return parseLocalDateIso(iso).toLocaleDateString(locale, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
@@ -77,6 +77,7 @@ function formatReadableDate(iso: string, locale: string) {
 }
 
 export function CalendarView({
+  todayIso,
   members,
   settings,
   selectedMemberId,
@@ -101,9 +102,12 @@ export function CalendarView({
 }: CalendarViewProps) {
   const strings = getStrings(settings.language);
   const ext = getExtendedStrings(settings.language);
-  const [viewYear, setViewYear] = useState(2026);
-  const [viewMonth, setViewMonth] = useState(11); // December (0-indexed)
-  const [selectedDate, setSelectedDate] = useState<string>(TODAY_ISO);
+  // The initial Calendar tracks local Today, but an explicitly selected date remains pinned.
+  const [manualDate, setManualDate] = useState<string | null>(null);
+  const selectedDate = manualDate ?? todayIso;
+  const selectedDay = parseLocalDateIso(selectedDate);
+  const viewYear = selectedDay.getFullYear();
+  const viewMonth = selectedDay.getMonth();
   const [eventFilter, setEventFilter] = useState<CalendarFilter>('all');
 
   const memberById = useMemo(
@@ -164,14 +168,8 @@ export function CalendarView({
     [viewYear, viewMonth, strings.locale]
   );
 
-  const weekdayLabels = useMemo(() => {
-    // 2026-12-06 is a Sunday
-    return Array.from({ length: 7 }, (_, i) =>
-      new Date(2026, 11, 6 + i).toLocaleDateString(strings.locale, {
-        weekday: 'short',
-      })
-    );
-  }, [strings.locale]);
+  const weekdayLabels = useMemo(() =>
+    Array.from({ length: 7 }, (_, i) => formatLocalWeekdayShort(strings.locale, i)), [strings.locale]);
 
   const calendarCells = useMemo(() => {
     const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
@@ -215,6 +213,7 @@ export function CalendarView({
   const refillsByDate = useMemo(() => {
     const map: Record<string, Medication[]> = {};
     for (const med of scopedMedications) {
+      if (!med.refillDate) continue;
       map[med.refillDate] = map[med.refillDate]
         ? [...map[med.refillDate], med]
         : [med];
@@ -263,8 +262,7 @@ export function CalendarView({
 
   const shiftMonth = (delta: number) => {
     const next = new Date(viewYear, viewMonth + delta, 1);
-    setViewYear(next.getFullYear());
-    setViewMonth(next.getMonth());
+    setManualDate(toIsoDate(next.getFullYear(), next.getMonth(), 1));
   };
 
   return (
@@ -350,9 +348,7 @@ export function CalendarView({
               <button
                 type="button"
                 onClick={() => {
-                  setViewYear(2026);
-                  setViewMonth(11);
-                  setSelectedDate(TODAY_ISO);
+                  setManualDate(null);
                 }}
                 className="min-h-[40px] px-3 rounded-xl text-xs font-semibold text-[#B83D4C] dark:text-[#FFB3AC] hover:bg-[#FFF1E8] dark:hover:bg-[#34282C] transition-colors"
               >
@@ -399,13 +395,13 @@ export function CalendarView({
               const hasRem = (remindersByDate[cell.iso]?.length ?? 0) > 0;
               const hasRefill = (refillsByDate[cell.iso]?.length ?? 0) > 0;
               const isSelected = cell.iso === selectedDate;
-              const isToday = cell.iso === TODAY_ISO;
+              const isToday = cell.iso === todayIso;
 
               return (
                 <button
                   key={cell.iso}
                   type="button"
-                  onClick={() => setSelectedDate(cell.iso!)}
+                  onClick={() => setManualDate(cell.iso!)}
                   aria-pressed={isSelected}
                   aria-label={formatReadableDate(cell.iso, strings.locale)}
                   className={`relative min-h-[48px] rounded-2xl flex flex-col items-center justify-center transition-all focus-visible:outline-2 focus-visible:outline-[#D95765] ${
@@ -504,7 +500,7 @@ export function CalendarView({
             <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#302629]/7 dark:border-white/10">
               <div>
                 <p className="text-xs font-medium text-[#B83D4C] dark:text-[#FFB3AC]">
-                  {selectedDate === TODAY_ISO ? strings.tabs.today : strings.tabs.calendar} ·{' '}
+                  {selectedDate === todayIso ? strings.tabs.today : strings.tabs.calendar} ·{' '}
                   {totalSelectedCount}
                 </p>
                 <h2 className="font-display text-lg font-semibold text-[#302629] dark:text-[#FFF6F1] mt-0.5">
@@ -748,6 +744,7 @@ export function CalendarView({
                                 </button>
                               ) : (
                                 <div className="flex items-center gap-1 shrink-0">
+                                  {selectedDate === todayIso && (
                                   <button
                                     type="button"
                                     onClick={() => onOpenSnoozeSlot(slot)}
@@ -756,6 +753,7 @@ export function CalendarView({
                                   >
                                     <AlarmClock className="w-3.5 h-3.5" />
                                   </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => onMarkDoseSkipped(slot)}
@@ -840,7 +838,7 @@ export function CalendarView({
                       key={apt.id}
                       type="button"
                       onClick={() => {
-                        setSelectedDate(apt.date);
+                        setManualDate(apt.date);
                         onInspectAppointment(apt);
                       }}
                       className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-[#FFF7F2]/70 dark:hover:bg-[#34282C]/60 -mx-2 px-2 rounded-xl transition-colors"

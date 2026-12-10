@@ -39,7 +39,6 @@ import {
 import {
   formatHistoryDateLabel,
   formatScheduleSummary,
-  TODAY_ISO,
 } from '../utils/medicationHelpers';
 import { PLAN_LIMITS } from '../data/sampleData';
 import { getStrings } from '../utils/i18n';
@@ -52,6 +51,7 @@ import { formatVitalValue } from './HealthTrendChart';
 import { MemberAvatar } from './MemberAvatar';
 
 interface FamilyViewProps {
+  todayIso: string;
   members: FamilyMember[];
   familyCircle: FamilyCircle;
   settings: AppSettings;
@@ -94,6 +94,7 @@ const PREVIEW_CHARACTERS = [
 ];
 
 export function FamilyView({
+  todayIso,
   members,
   familyCircle,
   settings,
@@ -156,10 +157,10 @@ export function FamilyView({
   const todayCheckInsByMember = useMemo(() => {
     const map: Record<string, WellnessCheckIn> = {};
     for (const chk of wellnessCheckIns) {
-      if (chk.date === TODAY_ISO) map[chk.memberId] = chk;
+      if (chk.date === todayIso) map[chk.memberId] = chk;
     }
     return map;
-  }, [wellnessCheckIns]);
+  }, [wellnessCheckIns, todayIso]);
 
   const scopedTasks = useMemo(() => {
     const list = activeMember
@@ -217,23 +218,9 @@ export function FamilyView({
 
         <div className="flex items-center gap-2 shrink-0">
           {isSolo ? (
-            <button
-              type="button"
-              onClick={onOpenPlanSheet}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-[#FFF1E8] dark:bg-[#34282C] border border-[#D95765]/25 text-[#B83D4C] dark:text-[#FFB3AC] text-xs sm:text-sm font-semibold hover:bg-[#FFD4B8]/70 dark:hover:bg-[#49252B] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D95765]"
-            >
-              <Sparkles className="w-4 h-4 shrink-0" />
-              <span>{pStr.managePlanBtn}</span>
-            </button>
+            <></>
           ) : (
-            <button
-              type="button"
-              onClick={() => onOpenInviteSheet('share')}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-[#FFF1E8] dark:bg-[#34282C] border border-[#D95765]/25 text-[#B83D4C] dark:text-[#FFB3AC] text-xs sm:text-sm font-semibold hover:bg-[#FFD4B8]/70 dark:hover:bg-[#49252B] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D95765]"
-            >
-              <KeyRound className="w-4 h-4 shrink-0" />
-              <span>{cStr.inviteCodeBtn}</span>
-            </button>
+            <></>
           )}
           <button
             type="button"
@@ -249,103 +236,9 @@ export function FamilyView({
 
       {/* Plan / Connected Family Circle Banner */}
       {isSolo ? (
-        <section
-          aria-label={pStr.soloBannerTitle}
-          className="rounded-[24px] bg-white dark:bg-[#261E21] border border-[#302629]/8 dark:border-white/10 shadow-[0_4px_20px_rgba(48,38,41,0.03)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        >
-          <div className="flex items-start gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-2xl bg-[#FFF1E8] dark:bg-[#34282C] text-[#D95765] dark:text-[#FFB3AC] flex items-center justify-center shrink-0">
-              <User className="w-5 h-5" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <h2 className="font-display text-base sm:text-lg font-semibold text-[#302629] dark:text-[#FFF6F1]">
-                  {pStr.soloBannerTitle}
-                </h2>
-                <span className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] tabular-nums">
-                  · {pStr.slotsUsage(members.length, maxMembers)}
-                </span>
-              </div>
-              <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] mt-0.5 leading-relaxed">
-                {pStr.soloBannerDesc}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenPlanSheet}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-[#D95765] text-white text-xs font-semibold hover:bg-[#C54856] transition-colors whitespace-nowrap shrink-0"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{pStr.managePlanBtn}</span>
-          </button>
-        </section>
+        <></>
       ) : (
-        <section
-          aria-label={cStr.familyCircleTitle}
-          className="rounded-[24px] bg-white dark:bg-[#261E21] border border-[#302629]/8 dark:border-white/10 shadow-[0_4px_20px_rgba(48,38,41,0.03)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        >
-          <div className="flex items-start gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-2xl bg-[#FFF1E8] dark:bg-[#34282C] text-[#D95765] dark:text-[#FFB3AC] flex items-center justify-center shrink-0">
-              <Link2 className="w-5 h-5" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <h2 className="font-display text-base sm:text-lg font-semibold text-[#302629] dark:text-[#FFF6F1]">
-                  {cStr.familyCircleTitle}
-                </h2>
-                <span className="text-xs font-bold tracking-wider text-[#B83D4C] dark:text-[#FFB3AC] tabular-nums">
-                  · {familyCircle.inviteCode}
-                </span>
-                <span className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] tabular-nums">
-                  · {pStr.plans[settings.planTier].name} (
-                  {pStr.slotsUsage(members.length, maxMembers)})
-                </span>
-              </div>
-              <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] mt-0.5 leading-relaxed">
-                {cStr.familyCircleSubtitle}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenPlanSheet}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-xl bg-[#FFF7F2] dark:bg-[#2E2428] border border-[#302629]/10 dark:border-white/12 text-xs font-semibold text-[#302629] dark:text-[#FFF6F1] hover:border-[#F28B83] whitespace-nowrap"
-            >
-              <span>{pStr.managePlanBtn}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (navigator.clipboard?.writeText) {
-                  navigator.clipboard.writeText(familyCircle.inviteCode).catch(() => {});
-                }
-                onCopyInviteCode(familyCircle.inviteCode);
-                setCopiedBanner(true);
-                window.setTimeout(() => setCopiedBanner(false), 1800);
-              }}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-xl bg-[#FFF7F2] dark:bg-[#2E2428] border border-[#302629]/10 dark:border-white/12 text-xs font-semibold text-[#302629] dark:text-[#FFF6F1] hover:border-[#F28B83] whitespace-nowrap"
-            >
-              {copiedBanner ? (
-                <Check className="w-3.5 h-3.5 text-[#D95765]" />
-              ) : (
-                <Copy className="w-3.5 h-3.5 text-[#B83D4C] dark:text-[#FFB3AC]" />
-              )}
-              <span>{copiedBanner ? cStr.copiedCode : cStr.copyCode}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenInviteSheet('join')}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-[#D95765] text-white text-xs font-semibold hover:bg-[#C54856] transition-colors whitespace-nowrap"
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>{cStr.tabJoinWithCode}</span>
-            </button>
-          </div>
-        </section>
+        <></>
       )}
 
       {/* Empty Family State — No Auto-Added Members */}
@@ -378,14 +271,7 @@ export function FamilyView({
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             {!isSolo && (
-              <button
-                type="button"
-                onClick={() => onOpenInviteSheet('join')}
-                className="inline-flex items-center gap-2 min-h-[48px] px-5 py-3 rounded-2xl bg-[#D95765] text-white text-sm font-semibold shadow-sm shadow-[#D95765]/25 hover:bg-[#C54856] active:scale-[0.98] transition-all"
-              >
-                <KeyRound className="w-4 h-4" />
-                <span>{cStr.tabJoinWithCode}</span>
-              </button>
+              <></>
             )}
             <button
               type="button"
@@ -481,14 +367,7 @@ export function FamilyView({
                   : `${strings.familyProfiles} (${visibleMembers.length})`}
               </h2>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onOpenHealthSync}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl bg-[#FFF7F2] dark:bg-[#2E2428] border border-[#302629]/10 dark:border-white/12 text-xs font-semibold text-[#302629] dark:text-[#FFF6F1] hover:border-[#F28B83] whitespace-nowrap"
-                >
-                  <Smartphone className="w-3.5 h-3.5 text-[#D95765] dark:text-[#F28B83]" />
-                  <span>{cStr.phoneHealthSyncBtn}</span>
-                </button>
+                <></>
                 {!isSolo && (
                   <button
                     type="button"
@@ -501,7 +380,7 @@ export function FamilyView({
                       <Plus className="w-3.5 h-3.5" />
                     )}
                     <span>
-                      {atPlanLimit ? pStr.upgradeToAddTile : strings.addMember}
+                      {strings.addMember}
                     </span>
                   </button>
                 )}
@@ -527,7 +406,7 @@ export function FamilyView({
                 ? Math.round((takenCount / memberSlots.length) * 100)
                 : 100;
             const nextApt = appointments
-              .filter((a) => a.memberId === member.id)
+              .filter((a) => a.memberId === member.id && a.date >= todayIso)
               .sort((a, b) => a.date.localeCompare(b.date))[0];
             const checkIn = todayCheckInsByMember[member.id];
             const isSelected = selectedMemberId === member.id;
@@ -564,7 +443,7 @@ export function FamilyView({
                             {member.name}
                           </h2>
                           <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FFF1E8] dark:bg-[#34282C] text-[10px] font-semibold text-[#B83D4C] dark:text-[#FFB3AC] whitespace-nowrap">
-                            {connectionBadge}
+
                           </span>
                         </div>
                         <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] mt-0.5">
@@ -770,13 +649,7 @@ export function FamilyView({
                   <span>
                     {ext.roleLabel}: {ext.careRoles[focusedMember.careRole]}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onOpenSharingPermissions(focusedMember.id)}
-                    className="font-semibold text-[#B83D4C] dark:text-[#FFB3AC] hover:underline min-h-[36px] px-1"
-                  >
-                    {ext.editPermissions}
-                  </button>
+                  <></>
                 </div>
               )}
             </section>
@@ -979,64 +852,7 @@ export function FamilyView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Sharing Permissions Interface — Multi-member plans only */}
         {!isSolo && (
-        <section
-          aria-label="Sharing and permissions"
-          className="lg:col-span-5 space-y-3"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="font-display text-lg sm:text-xl font-semibold text-[#302629] dark:text-[#FFF6F1]">
-                {strings.sharingAndPermissions}
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onOpenSharingPermissions(activeMember?.id)}
-              className="text-xs font-semibold text-[#B83D4C] dark:text-[#FFB3AC] hover:underline min-h-[36px] px-2"
-            >
-              {strings.manageAll}
-            </button>
-          </div>
-
-          <div className="rounded-[24px] bg-white dark:bg-[#261E21] border border-[#302629]/8 dark:border-white/10 overflow-hidden">
-            <div className="px-4 py-3 bg-[#FFFBF8] dark:bg-[#2E2428] border-b border-[#302629]/7 dark:border-white/8 flex items-center gap-2 text-xs text-[#6A5B60] dark:text-[#D2C0C5]">
-              <Lock className="w-3.5 h-3.5 text-[#B83D4C] dark:text-[#FFB3AC] shrink-0" />
-              <span>{strings.localOnlySharingNote}</span>
-            </div>
-
-            <div className="divide-y divide-[#302629]/7 dark:divide-white/8">
-              {members.map((member) => {
-                const enabledCount = Object.values(member.permissions).filter(
-                  Boolean
-                ).length;
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    onClick={() => onOpenSharingPermissions(member.id)}
-                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-start hover:bg-[#FFF7F2]/70 dark:hover:bg-[#2E2428] transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <MemberAvatar member={member} size="sm" />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#302629] dark:text-[#FFF6F1] truncate">
-                          {member.name}
-                        </p>
-                        <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] mt-0.5 tabular-nums">
-                          {ext.careRoles[member.careRole]} · {enabledCount}/5
-                        </p>
-                      </div>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#B83D4C] dark:text-[#FFB3AC] shrink-0">
-                      <ShieldCheck className="w-4 h-4" />
-                      <ChevronRight className="w-4 h-4 text-[#6A5B60] dark:text-[#D2C0C5]" />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
+        <></>
         )}
 
         {/* Family Activity History */}
@@ -1120,7 +936,7 @@ export function FamilyView({
                         {item.summary}
                       </p>
                       <p className="text-[11px] text-[#6A5B60] dark:text-[#D2C0C5] mt-1 tabular-nums">
-                        {formatHistoryDateLabel(item.date, settings.language)} ·{' '}
+                        {formatHistoryDateLabel(item.date, settings.language, todayIso)} ·{' '}
                         {item.timestampLabel}
                         {subject ? ` · ${ext.memberRecordSuffix(subject.name)}` : ''}
                       </p>

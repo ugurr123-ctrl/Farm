@@ -48,6 +48,7 @@ import {
   isLowStock,
 } from '../utils/medicationHelpers';
 import { getStrings } from '../utils/i18n';
+import { useLocalDateIso } from '../utils/localDate';
 import { getExtendedStrings } from '../utils/i18nExtended';
 import { getConnectStrings } from '../utils/connectI18n';
 import { MemberAvatar } from './MemberAvatar';
@@ -158,6 +159,7 @@ export function HealthView({
   onOpenEditDocument,
   onOpenHealthSync,
 }: HealthViewProps) {
+  const todayIso = useLocalDateIso();
   const strings = getStrings(settings.language);
   const ext = getExtendedStrings(settings.language);
   const cStr = getConnectStrings(settings.language);
@@ -296,24 +298,7 @@ export function HealthView({
             {strings.healthHeading}
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={onOpenHealthSync}
-          className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#FFF1E8] dark:bg-[#34282C] border border-[#D95765]/25 text-[#B83D4C] dark:text-[#FFB3AC] text-xs sm:text-sm font-semibold hover:bg-[#FFD4B8]/70 dark:hover:bg-[#49252B] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D95765]"
-        >
-          <Smartphone className="w-4 h-4 shrink-0" />
-          <span>
-            {settings.healthSync.connected
-              ? cStr.phoneHealthConnected
-              : cStr.phoneHealthSyncBtn}
-          </span>
-          {settings.healthSync.connected && (
-            <span
-              aria-hidden="true"
-              className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"
-            />
-          )}
-        </button>
+        <></>
       </header>
 
       {/* Editorial Wellness Summary Banner */}
@@ -603,7 +588,7 @@ export function HealthView({
                             </div>
                             <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] truncate tabular-nums">
                               {owner?.name} ·{' '}
-                              {formatHistoryDateLabel(rec.date, settings.language)} ·{' '}
+                              {formatHistoryDateLabel(rec.date, settings.language, todayIso)} ·{' '}
                               {rec.timeLabel}
                               {rec.context ? ` · ${rec.context}` : ''}
                             </p>
@@ -694,7 +679,7 @@ export function HealthView({
                           >
                             {ext.symptomStatus[sym.status]}
                           </span>{' '}
-                          · {formatHistoryDateLabel(sym.date, settings.language)}
+                          · {formatHistoryDateLabel(sym.date, settings.language, todayIso)}
                         </p>
                         {sym.notes && (
                           <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] mt-1 leading-relaxed">
@@ -1323,7 +1308,7 @@ export function HealthView({
                               : ''}
                           </p>
                           <p className="text-[11px] text-[#6A5B60] dark:text-[#D2C0C5] mt-0.5 tabular-nums">
-                            {formatHistoryDateLabel(rec.date, settings.language)} ·{' '}
+                            {formatHistoryDateLabel(rec.date, settings.language, todayIso)} ·{' '}
                             {formatTime24To12(rec.scheduledTime)} ·{' '}
                             {ext.loggedAt(rec.recordedAtLabel)}
                           </p>

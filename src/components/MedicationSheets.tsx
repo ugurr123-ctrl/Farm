@@ -24,6 +24,7 @@ import {
   computeSnoozeUntilLabel,
   estimateDaysRemaining,
   formatHistoryDateLabel,
+  formatLocalWeekdayShort,
   formatScheduleSummary,
   formatTime24To12,
   isLowStock,
@@ -96,7 +97,7 @@ export function MedicationFormSheet({
     String(existingMedication?.lowStockThreshold ?? 7)
   );
   const [refillDate, setRefillDate] = useState(
-    existingMedication?.refillDate ?? '2026-12-29'
+    existingMedication?.refillDate ?? ''
   );
   const [prescribedBy, setPrescribedBy] = useState(
     existingMedication?.prescribedBy ?? ''
@@ -104,9 +105,7 @@ export function MedicationFormSheet({
   const [error, setError] = useState('');
 
   const localizedWeekdays = Array.from({ length: 7 }, (_, idx) =>
-    new Date(2026, 11, 6 + idx).toLocaleDateString(strings.locale, {
-      weekday: 'short',
-    })
+    formatLocalWeekdayShort(strings.locale, idx)
   );
 
   const toggleDay = (dayIndex: number) => {
@@ -181,7 +180,7 @@ export function MedicationFormSheet({
       totalUnits: Math.max(parsedTotal, parsedRemaining),
       lowStockThreshold: parsedThreshold,
       unitLabel: ext.medForms[form],
-      refillDate: refillDate || '2026-12-29',
+      refillDate,
       prescribedBy:
         prescribedBy.trim() ||
         members.find((m) => m.id === memberId)?.primaryDoctor ||
@@ -830,9 +829,9 @@ export function MedicationDetailSheet({
                 : ext.trackedAsNeeded}{' '}
               · {ext.alertAt(medication.lowStockThreshold)}
             </span>
-            <span>
+            {medication.refillDate && <span>
               {ext.refillDateShort} {medication.refillDate}
-            </span>
+            </span>}
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#302629]/7 dark:border-white/10">

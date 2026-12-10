@@ -26,6 +26,7 @@ import {
 } from '../types/famivelle';
 import { DEFAULT_PERMISSIONS_BY_ROLE } from '../data/sampleData';
 import { getStrings } from '../utils/i18n';
+import { parseLocalDateIso, useLocalDateIso } from '../utils/localDate';
 import { getExtendedStrings } from '../utils/i18nExtended';
 import { getCharacterStrings } from '../utils/characterI18n';
 import { getConnectStrings } from '../utils/connectI18n';
@@ -192,7 +193,7 @@ export function FamilyMemberFormSheet({
       pharmacy: pharmacy.trim(),
       emergencyPhone: emergencyPhone.trim(),
       careNote: careNote.trim(),
-      connectionStatus: existingMember?.connectionStatus ?? 'connected',
+      connectionStatus: existingMember?.connectionStatus ?? 'local',
       inviteCodeUsed: existingMember?.inviteCodeUsed ?? householdInviteCode,
       sharesVitals,
       syncedSource: existingMember?.syncedSource,
@@ -532,22 +533,7 @@ export function FamilyMemberFormSheet({
           />
         </div>
 
-        <label className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white dark:bg-[#261E21] border border-[#302629]/10 dark:border-white/12 cursor-pointer">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-[#302629] dark:text-[#FFF6F1]">
-              {cStr.shareVitalsMemberLabel}
-            </p>
-            <p className="text-[11px] text-[#6A5B60] dark:text-[#D2C0C5] mt-0.5">
-              {cStr.shareVitalsMemberDesc}
-            </p>
-          </div>
-          <input
-            type="checkbox"
-            checked={sharesVitals}
-            onChange={(e) => setSharesVitals(e.target.checked)}
-            className="w-4 h-4 accent-[#D95765] shrink-0"
-          />
-        </label>
+
 
         <label className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white dark:bg-[#261E21] border border-[#302629]/10 dark:border-white/12 cursor-pointer">
           <div className="min-w-0">
@@ -916,34 +902,15 @@ export function CareTaskFormSheet({
   const [assignedToId, setAssignedToId] = useState(members[0]?.id ?? '');
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<CareTaskCategory>('Medication');
-  const [dueDate, setDueDate] = useState(defaultDueDate || '2026-12-07');
-  const [dueLabel, setDueLabel] = useState(() => {
-    const parsed = new Date(`${defaultDueDate || '2026-12-07'}T12:00:00`);
-    return Number.isNaN(parsed.getTime())
-      ? ''
-      : parsed.toLocaleDateString(strings.locale, {
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-        });
-  });
+  const todayIso = useLocalDateIso();
+  const [chosenDate, setDueDate] = useState<string | undefined>(defaultDueDate);
+  const dueDate = chosenDate ?? todayIso;
+  const dueDateObject = parseLocalDateIso(dueDate);
+  const [customLabel, setDueLabel] = useState<string | undefined>();
+  const dueLabel = customLabel ?? (Number.isNaN(dueDateObject.getTime()) ? '' : dueDateObject.toLocaleDateString(strings.locale, {
+    weekday: 'short', month: 'short', day: 'numeric',
+  }));
   const [error, setError] = useState('');
-
-  const handleDateChange = (iso: string) => {
-    setDueDate(iso);
-    if (iso) {
-      const parsed = new Date(`${iso}T12:00:00`);
-      if (!Number.isNaN(parsed.getTime())) {
-        setDueLabel(
-          parsed.toLocaleDateString(strings.locale, {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-          })
-        );
-      }
-    }
-  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -1066,7 +1033,7 @@ export function CareTaskFormSheet({
               type="date"
               required
               value={dueDate}
-              onChange={(e) => handleDateChange(e.target.value)}
+              onChange={(e) => setDueDate(e.target.value)}
               className={`${INPUT_CLASS} tabular-nums`}
             />
           </div>

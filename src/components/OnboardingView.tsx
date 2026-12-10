@@ -20,6 +20,7 @@ import {
 import { ONBOARDING_ILLUSTRATIONS } from '../data/sampleData';
 import { getStrings } from '../utils/i18n';
 import { getCharacterStrings } from '../utils/characterI18n';
+import { localIntro } from '../utils/publicRelease';
 import { getPlanStrings } from '../utils/planI18n';
 import { getOnboardingStrings } from '../utils/onboardingI18n';
 import {
@@ -53,7 +54,7 @@ interface OnboardingViewProps {
   onLoadSampleData: () => void;
 }
 
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 4;
 const PLAN_TIERS: PlanTier[] = ['solo', 'family', 'extended'];
 const ROLE_OPTIONS: CareRole[] = ['organizer', 'caregiver', 'assisted', 'child'];
 const CATEGORY_TABS: ('all' | CharacterCategory)[] = [
@@ -85,9 +86,10 @@ export function OnboardingView({
   const charStr = getCharacterStrings(settings.language);
   const pStr = getPlanStrings(settings.language);
   const oStr = getOnboardingStrings(settings.language);
+  const intro = localIntro(settings.language);
 
   const [step, setStep] = useState<number>(1);
-  const [planTier, setPlanTier] = useState<PlanTier>(settings.planTier);
+  const planTier: PlanTier = 'extended';
   const [name, setName] = useState<string>(initialName || settings.caregiverName || '');
   const [relationship, setRelationship] = useState<string>('');
   const [ageInput, setAgeInput] = useState<string>('');
@@ -140,7 +142,7 @@ export function OnboardingView({
   };
 
   const goNext = () => {
-    if (step === 4) {
+    if (step === 3) {
       if (!name.trim()) {
         setNameError(oStr.nameRequiredError);
         return;
@@ -155,7 +157,7 @@ export function OnboardingView({
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setStep(4);
+      setStep(3);
       setNameError(oStr.nameRequiredError);
       return;
     }
@@ -233,7 +235,7 @@ export function OnboardingView({
         aria-valuemax={TOTAL_STEPS}
         aria-valuenow={step}
         aria-label={oStr.stepOf(step, TOTAL_STEPS)}
-        className="grid grid-cols-5 gap-2 mb-6"
+        className="grid grid-cols-4 gap-2 mb-6"
       >
         {Array.from({ length: TOTAL_STEPS }).map((_, index) => {
           const stepNum = index + 1;
@@ -243,9 +245,9 @@ export function OnboardingView({
             <button
               key={stepNum}
               type="button"
-              disabled={stepNum > step && (stepNum >= 5 && !name.trim())}
+              disabled={stepNum > step && (stepNum >= 4 && !name.trim())}
               onClick={() => {
-                if (stepNum <= step || (stepNum < 5)) {
+                if (stepNum <= step || (stepNum < 4)) {
                   setStep(stepNum);
                 }
               }}
@@ -314,7 +316,7 @@ export function OnboardingView({
                     </p>
 
                     <ul className="space-y-3 pt-2 border-t border-[#302629]/8 dark:border-white/10">
-                      {oStr.slide1Points.map((point, idx) => (
+                      {intro.slide1Points.map((point, idx) => (
                         <li
                           key={idx}
                           className="flex items-start gap-3 text-sm text-[#302629] dark:text-[#FFF6F1]"
@@ -330,7 +332,7 @@ export function OnboardingView({
 
                   {!hasExistingMembers && (
                     <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6A5B60] dark:text-[#D2C0C5]">
-                      <span>{pStr.localPlanNotice}</span>
+                      <span>{strings.localStorageNotice}</span>
                       <button
                         type="button"
                         onClick={onLoadSampleData}
@@ -352,7 +354,7 @@ export function OnboardingView({
                     {!imgErrors.smartHealth ? (
                       <img
                         src={ONBOARDING_ILLUSTRATIONS.smartHealth}
-                        alt={oStr.slide2Title}
+                        alt={intro.slide2Title}
                         referrerPolicy="no-referrer"
                         onError={() =>
                           setImgErrors((prev) => ({
@@ -401,17 +403,17 @@ export function OnboardingView({
                 <div className="lg:col-span-6 p-6 sm:p-9 flex flex-col justify-center gap-5">
                   <div className="space-y-4">
                     <p className="text-xs font-semibold text-[#B83D4C] dark:text-[#FFB3AC]">
-                      {oStr.slide2Eyebrow}
+                      {intro.slide2Eyebrow}
                     </p>
                     <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#302629] dark:text-[#FFF6F1] leading-[1.15] tracking-tight text-balance">
-                      {oStr.slide2Title}
+                      {intro.slide2Title}
                     </h1>
                     <p className="text-sm sm:text-base text-[#6A5B60] dark:text-[#D2C0C5] leading-relaxed">
-                      {oStr.slide2Desc}
+                      {intro.slide2Desc}
                     </p>
 
                     <ul className="space-y-3 pt-2 border-t border-[#302629]/8 dark:border-white/10">
-                      {oStr.slide2Points.map((point, idx) => (
+                      {intro.slide2Points.map((point, idx) => (
                         <li
                           key={idx}
                           className="flex items-start gap-3 text-sm text-[#302629] dark:text-[#FFF6F1]"
@@ -428,96 +430,8 @@ export function OnboardingView({
               </div>
             )}
 
-            {/* STEP 3: Choose Plan Tier (Solo / Family / Extended) */}
-            {step === 3 && (
-              <div className="rounded-[32px] bg-white dark:bg-[#261E21] border border-[#302629]/8 dark:border-white/10 shadow-[0_8px_36px_rgba(48,38,41,0.05)] p-6 sm:p-9 space-y-6">
-                <div className="max-w-2xl space-y-2">
-                  <p className="text-xs font-semibold text-[#B83D4C] dark:text-[#FFB3AC]">
-                    {oStr.planEyebrow}
-                  </p>
-                  <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#302629] dark:text-[#FFF6F1] leading-tight tracking-tight text-balance">
-                    {oStr.planTitle}
-                  </h1>
-                  <p className="text-sm sm:text-base text-[#6A5B60] dark:text-[#D2C0C5] leading-relaxed">
-                    {oStr.planDesc}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {PLAN_TIERS.map((tier) => {
-                    const copy = pStr.plans[tier];
-                    const Icon = PLAN_ICONS[tier];
-                    const selected = planTier === tier;
-
-                    return (
-                      <button
-                        key={tier}
-                        type="button"
-                        onClick={() => setPlanTier(tier)}
-                        aria-pressed={selected}
-                        className={`text-start rounded-[26px] p-5 border-2 transition-all flex flex-col justify-between gap-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D95765] ${
-                          selected
-                            ? 'bg-[#FFF7F2] dark:bg-[#312429] border-[#D95765] shadow-[0_6px_24px_rgba(217,87,101,0.12)]'
-                            : 'bg-[#FFFBF8] dark:bg-[#1F181B] border-[#302629]/8 dark:border-white/10 hover:border-[#F28B83]'
-                        }`}
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`w-11 h-11 rounded-2xl flex items-center justify-center ${
-                                selected
-                                  ? 'bg-[#D95765] text-white'
-                                  : 'bg-[#FFF1E8] dark:bg-[#34282C] text-[#D95765] dark:text-[#FFB3AC]'
-                              }`}
-                            >
-                              <Icon className="w-5 h-5" />
-                            </span>
-                            <span
-                              className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
-                                selected
-                                  ? 'bg-[#D95765] border-[#D95765] text-white'
-                                  : 'border-[#302629]/20 dark:border-white/20 text-transparent'
-                              }`}
-                            >
-                              <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
-                            </span>
-                          </div>
-
-                          <div>
-                            <h2 className="font-display text-xl font-semibold text-[#302629] dark:text-[#FFF6F1]">
-                              {copy.name}
-                            </h2>
-                            <p className="text-xs font-semibold text-[#B83D4C] dark:text-[#FFB3AC] mt-0.5 tabular-nums">
-                              {copy.limitLabel}
-                            </p>
-                          </div>
-
-                          <p className="text-xs sm:text-sm text-[#6A5B60] dark:text-[#D2C0C5] leading-relaxed">
-                            {copy.tagline}
-                          </p>
-                        </div>
-
-                        <ul className="space-y-1.5 pt-3 border-t border-[#302629]/8 dark:border-white/10 text-xs text-[#302629] dark:text-[#FFF6F1]">
-                          {copy.features.map((item, idx) => (
-                            <li key={idx} className="flex items-start gap-2">
-                              <Check className="w-3.5 h-3.5 text-[#D95765] dark:text-[#FFB3AC] shrink-0 mt-0.5" />
-                              <span>{item}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] leading-relaxed">
-                  {oStr.planAdaptiveNote}
-                </p>
-              </div>
-            )}
-
             {/* STEP 4: Name, Role & View Style */}
-            {step === 4 && (
+            {step === 3 && (
               <div className="rounded-[32px] bg-white dark:bg-[#261E21] border border-[#302629]/8 dark:border-white/10 shadow-[0_8px_36px_rgba(48,38,41,0.05)] p-6 sm:p-9 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 <div className="lg:col-span-5 space-y-4">
                   <p className="text-xs font-semibold text-[#B83D4C] dark:text-[#FFB3AC]">
@@ -547,7 +461,7 @@ export function OnboardingView({
                           {displayName}
                         </p>
                         <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] truncate mt-0.5">
-                          {displayRelation} · {pStr.plans[planTier].name}
+                          {displayRelation}
                         </p>
                       </div>
                     </div>
@@ -633,7 +547,7 @@ export function OnboardingView({
                     </div>
                   </div>
 
-                  {planTier !== 'solo' && (
+                  {true && (
                     <div>
                       <label
                         htmlFor="onboarding-household"
@@ -652,7 +566,7 @@ export function OnboardingView({
                     </div>
                   )}
 
-                  {planTier !== 'solo' && (
+                  {true && (
                     <div>
                       <span className="block text-xs font-semibold text-[#6A5B60] dark:text-[#D2C0C5] mb-2">
                         {oStr.roleLabel}
@@ -723,7 +637,7 @@ export function OnboardingView({
             )}
 
             {/* STEP 5: Avatar & Color Studio */}
-            {step === 5 && (
+            {step === 4 && (
               <div className="rounded-[32px] bg-white dark:bg-[#261E21] border border-[#302629]/8 dark:border-white/10 shadow-[0_8px_36px_rgba(48,38,41,0.05)] p-6 sm:p-9 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 {/* Left: Live Profile Spotlight + Color Swatches */}
                 <div className="lg:col-span-4 space-y-5">
@@ -756,7 +670,7 @@ export function OnboardingView({
                         {displayName}
                       </p>
                       <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5]">
-                        {displayRelation} · {pStr.plans[planTier].name}
+                        {displayRelation}
                       </p>
                     </div>
                     <button

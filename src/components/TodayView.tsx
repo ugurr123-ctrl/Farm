@@ -44,7 +44,7 @@ import {
   WellnessCheckIn,
 } from '../types/famivelle';
 import { HERO_FAMILY_ILLUSTRATION, PLAN_LIMITS } from '../data/sampleData';
-import { isLowStock, TODAY_ISO } from '../utils/medicationHelpers';
+import { isLowStock, parseLocalDateIso } from '../utils/medicationHelpers';
 import { getStrings } from '../utils/i18n';
 import { getExtendedStrings } from '../utils/i18nExtended';
 import { getCharacterStrings } from '../utils/characterI18n';
@@ -56,6 +56,7 @@ import { MemberAvatar } from './MemberAvatar';
 import { ProgressRing } from './ProgressRing';
 
 interface TodayViewProps {
+  todayIso: string;
   members: FamilyMember[];
   settings: AppSettings;
   familyCircle: FamilyCircle;
@@ -118,6 +119,7 @@ function formatShortDate(dateStr: string, locale: string) {
 }
 
 export function TodayView({
+  todayIso,
   members,
   settings,
   familyCircle,
@@ -167,13 +169,12 @@ export function TodayView({
   const pStr = getPlanStrings(settings.language);
   const caregiverDisplayName = settings.caregiverName.trim();
   const todayDateLabel = useMemo(() => {
-    const [y, m, d] = TODAY_ISO.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString(strings.locale, {
+    return parseLocalDateIso(todayIso).toLocaleDateString(strings.locale, {
       weekday: 'long',
       month: 'short',
       day: 'numeric',
     });
-  }, [strings.locale]);
+  }, [strings.locale, todayIso]);
 
   const memberById = useMemo(
     () => Object.fromEntries(members.map((m) => [m.id, m])),
@@ -215,10 +216,11 @@ export function TodayView({
       selectedMemberId === 'all'
         ? appointments
         : appointments.filter((a) => a.memberId === selectedMemberId);
-    return [...filtered]
+    return filtered
+      .filter((appointment) => appointment.date >= todayIso)
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 3);
-  }, [appointments, selectedMemberId]);
+  }, [appointments, selectedMemberId, todayIso]);
 
   const lowSupplyCount = useMemo(
     () => medications.filter((m) => isLowStock(m)).length,
@@ -229,18 +231,18 @@ export function TodayView({
     () =>
       medicationHistory.filter(
         (r) =>
-          r.date === TODAY_ISO &&
+          r.date === todayIso &&
           r.scheduledTime === 'PRN' &&
           (selectedMemberId === 'all' || r.memberId === selectedMemberId)
       ),
-    [medicationHistory, selectedMemberId]
+    [medicationHistory, selectedMemberId, todayIso]
   );
 
   const todayCheckIns = useMemo(() => {
-    const todayOnly = wellnessCheckIns.filter((c) => c.date === TODAY_ISO);
+    const todayOnly = wellnessCheckIns.filter((c) => c.date === todayIso);
     if (selectedMemberId === 'all') return todayOnly;
     return todayOnly.filter((c) => c.memberId === selectedMemberId);
-  }, [wellnessCheckIns, selectedMemberId]);
+  }, [wellnessCheckIns, selectedMemberId, todayIso]);
 
   const openTasks = useMemo(() => {
     const filtered =
@@ -268,14 +270,7 @@ export function TodayView({
           <div className="flex flex-wrap items-center gap-x-2 text-xs font-medium text-[#B83D4C] dark:text-[#FFB3AC] tracking-tight">
             <span>Famivelle · {todayDateLabel}</span>
             <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={onOpenPlanSheet}
-              className="hover:underline tabular-nums"
-            >
-              {pStr.plans[settings.planTier].name} ({members.length}/
-              {PLAN_LIMITS[settings.planTier]})
-            </button>
+            <></>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#302629] dark:text-[#FFF6F1] leading-tight mt-0.5 truncate">
             {activeMember
@@ -497,17 +492,7 @@ export function TodayView({
             {strings.familyProfiles}
           </h2>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onOpenInviteSheet('share')}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl bg-[#FFF1E8] dark:bg-[#34282C] text-[#B83D4C] dark:text-[#FFB3AC] text-xs font-semibold hover:bg-[#FFD4B8]/70 dark:hover:bg-[#49252B] transition-colors whitespace-nowrap"
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>{cStr.inviteCodeBtn}</span>
-              <span className="font-mono text-[11px] opacity-85">
-                · {familyCircle.inviteCode}
-              </span>
-            </button>
+            <></>
             {selectedMemberId !== 'all' && (
               <button
                 type="button"
@@ -602,7 +587,7 @@ export function TodayView({
               )}
             </span>
             <span className="text-xs font-semibold text-[#B83D4C] dark:text-[#FFB3AC] mt-2 whitespace-nowrap">
-              {atPlanLimit ? pStr.upgradeToAddTile : strings.addMember}
+              {strings.addMember}
             </span>
             <span className="text-[10px] text-[#6A5B60] dark:text-[#D2C0C5] mt-0.5 whitespace-nowrap tabular-nums">
               {atPlanLimit
@@ -615,151 +600,7 @@ export function TodayView({
       )}
 
       {/* Connected Family Health & Heart Rate Overview */}
-      <section
-        aria-label={isSolo ? pStr.soloHealthTitle : cStr.familyLiveHealthTitle}
-        className="rounded-[26px] bg-white dark:bg-[#261E21] border border-[#302629]/8 dark:border-white/10 shadow-[0_4px_20px_rgba(48,38,41,0.03)] p-4 sm:p-5 space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="font-display text-lg font-semibold text-[#302629] dark:text-[#FFF6F1] inline-flex items-center gap-2">
-              <HeartPulse className="w-5 h-5 text-[#D95765] dark:text-[#F28B83] shrink-0" />
-              <span>
-                {isSolo ? pStr.soloHealthTitle : cStr.familyLiveHealthTitle}
-              </span>
-            </h2>
-            <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] mt-0.5">
-              {isSolo ? pStr.soloHealthSub : cStr.familyLiveHealthSub}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenHealthSync}
-            className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-2xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              settings.healthSync.connected
-                ? 'bg-[#FFF1E8] dark:bg-[#34282C] text-[#B83D4C] dark:text-[#FFB3AC] border border-[#D95765]/25'
-                : 'bg-[#D95765] text-white hover:bg-[#C54856] shadow-xs'
-            }`}
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>
-              {settings.healthSync.connected && settings.healthSync.provider
-                ? `${cStr.sourceLabels[settings.healthSync.provider]} · ${cStr.phoneHealthConnected}`
-                : cStr.phoneHealthNotConnected}
-            </span>
-          </button>
-        </div>
-
-        {(() => {
-          const displayedMembers = (
-            activeMember ? [activeMember] : members
-          ).filter((m) => m.sharesVitals !== false);
-
-          const hasAnyVital = displayedMembers.some((m) =>
-            vitalRecords.some((r) => r.memberId === m.id)
-          );
-
-          if (displayedMembers.length === 0 || !hasAnyVital) {
-            return (
-              <div className="p-4 rounded-2xl bg-[#FFF7F2] dark:bg-[#1B1517] border border-[#302629]/7 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] leading-relaxed max-w-xl">
-                  {cStr.noVitalsSharedYet}
-                </p>
-                <button
-                  type="button"
-                  onClick={onOpenHealthSync}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-white dark:bg-[#261E21] border border-[#D95765]/30 text-xs font-semibold text-[#B83D4C] dark:text-[#FFB3AC] hover:bg-[#FFF1E8] dark:hover:bg-[#34282C] whitespace-nowrap"
-                >
-                  <HeartPulse className="w-3.5 h-3.5" />
-                  <span>{cStr.phoneHealthNotConnected}</span>
-                </button>
-              </div>
-            );
-          }
-
-          return (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {displayedMembers.map((member) => {
-                const memberVitals = vitalRecords
-                  .filter((r) => r.memberId === member.id)
-                  .sort((a, b) => b.date.localeCompare(a.date));
-                const latestHr = memberVitals.find((r) => r.type === 'heart_rate');
-                const latestBp = memberVitals.find((r) => r.type === 'blood_pressure');
-                const latestTemp = memberVitals.find((r) => r.type === 'temperature');
-                const latestSource =
-                  latestHr?.source ?? latestBp?.source ?? latestTemp?.source;
-
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    onClick={() => onJumpToHealth(member.id)}
-                    className="p-3.5 rounded-2xl bg-[#FFF7F2] dark:bg-[#1B1517] border border-[#302629]/8 dark:border-white/10 hover:border-[#F28B83] text-start transition-all space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <MemberAvatar member={member} size="sm" />
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-[#302629] dark:text-[#FFF6F1] truncate">
-                            {member.name}
-                          </p>
-                          <p className="text-[11px] text-[#6A5B60] dark:text-[#D2C0C5] truncate">
-                            {cStr.connectionBadges[member.connectionStatus ?? 'connected']}
-                          </p>
-                        </div>
-                      </div>
-                      {latestSource && (
-                        <span className="text-[10px] font-semibold text-[#B83D4C] dark:text-[#FFB3AC] bg-[#FFF1E8] dark:bg-[#34282C] px-2 py-0.5 rounded-lg shrink-0">
-                          {cStr.sourceLabels[latestSource]}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="p-2 rounded-xl bg-white dark:bg-[#261E21] border border-[#302629]/6 dark:border-white/8">
-                        <p className="text-[10px] text-[#6A5B60] dark:text-[#D2C0C5] inline-flex items-center gap-1 truncate">
-                          <HeartPulse className="w-3 h-3 text-[#D95765] shrink-0" />
-                          <span className="truncate">{strings.vitals.heart_rate}</span>
-                        </p>
-                        <p className="font-display text-sm font-bold text-[#302629] dark:text-[#FFF6F1] mt-0.5 tabular-nums">
-                          {latestHr ? `${latestHr.value}` : '—'}
-                          {latestHr && (
-                            <span className="text-[10px] font-sans font-normal text-[#6A5B60] dark:text-[#D2C0C5] ms-0.5">
-                              {latestHr.unit}
-                            </span>
-                          )}
-                        </p>
-                      </div>
-
-                      <div className="p-2 rounded-xl bg-white dark:bg-[#261E21] border border-[#302629]/6 dark:border-white/8">
-                        <p className="text-[10px] text-[#6A5B60] dark:text-[#D2C0C5] inline-flex items-center gap-1 truncate">
-                          <Activity className="w-3 h-3 text-[#D95765] shrink-0" />
-                          <span className="truncate">{strings.vitals.blood_pressure}</span>
-                        </p>
-                        <p className="font-display text-sm font-bold text-[#302629] dark:text-[#FFF6F1] mt-0.5 tabular-nums">
-                          {latestBp
-                            ? `${latestBp.value}/${latestBp.secondaryValue ?? 0}`
-                            : '—'}
-                        </p>
-                      </div>
-
-                      <div className="p-2 rounded-xl bg-white dark:bg-[#261E21] border border-[#302629]/6 dark:border-white/8">
-                        <p className="text-[10px] text-[#6A5B60] dark:text-[#D2C0C5] inline-flex items-center gap-1 truncate">
-                          <Thermometer className="w-3 h-3 text-[#D95765] shrink-0" />
-                          <span className="truncate">{strings.vitals.temperature}</span>
-                        </p>
-                        <p className="font-display text-sm font-bold text-[#302629] dark:text-[#FFF6F1] mt-0.5 tabular-nums">
-                          {latestTemp ? `${latestTemp.value}${latestTemp.unit}` : '—'}
-                        </p>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          );
-        })()}
-      </section>
+      <></>
 
       {/* Main Content Split on Desktop / Stacked Flow on Mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

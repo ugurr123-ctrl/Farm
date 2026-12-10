@@ -15,7 +15,7 @@ import {
   VitalRecord,
   VitalType,
 } from '../types/famivelle';
-import { TODAY_ISO } from '../utils/medicationHelpers';
+import { useLocalDateIso } from '../utils/localDate';
 import { getStrings } from '../utils/i18n';
 import { getExtendedStrings } from '../utils/i18nExtended';
 import { BottomSheet } from './BottomSheet';
@@ -26,6 +26,13 @@ const INPUT_CLASS =
 
 const LABEL_CLASS =
   'block text-xs font-semibold text-[#302629] dark:text-[#FFF6F1] mb-1.5';
+
+// An untouched date follows the device day; a date explicitly supplied or edited stays pinned.
+function useLocalDateField(initial?: string) {
+  const todayIso = useLocalDateIso();
+  const [date, setDate] = useState<string | undefined>(initial);
+  return [date ?? todayIso, setDate, todayIso] as const;
+}
 
 function FormErrorBanner({ message }: { message: string }) {
   if (!message) return null;
@@ -141,7 +148,7 @@ export function VitalRecordFormSheet({
   const [unit, setUnit] = useState(
     existingRecord?.unit ?? getDefaultUnitForVital(initialType, settings)
   );
-  const [date, setDate] = useState(existingRecord?.date ?? TODAY_ISO);
+  const [date, setDate] = useLocalDateField(existingRecord?.date);
   const [timeLabel, setTimeLabel] = useState(
     existingRecord?.timeLabel ?? '08:00 AM'
   );
@@ -437,7 +444,7 @@ export function SymptomFormSheet({
   const [status, setStatus] = useState<SymptomRecord['status']>(
     existingSymptom?.status ?? 'Ongoing'
   );
-  const [date, setDate] = useState(existingSymptom?.date ?? TODAY_ISO);
+  const [date, setDate, todayIso] = useLocalDateField(existingSymptom?.date);
   const [timeLabel, setTimeLabel] = useState(
     existingSymptom?.timeLabel ?? '09:00 AM'
   );
@@ -456,7 +463,7 @@ export function SymptomFormSheet({
       name: name.trim(),
       intensity,
       status,
-      date: date || TODAY_ISO,
+      date: date || todayIso,
       timeLabel: timeLabel.trim() || '09:00 AM',
       notes: notes.trim(),
     });
@@ -649,9 +656,7 @@ export function AllergyFormSheet({
   const [severity, setSeverity] = useState<AllergyRecord['severity']>(
     existingAllergy?.severity ?? 'Mild'
   );
-  const [notedDate, setNotedDate] = useState(
-    existingAllergy?.notedDate ?? TODAY_ISO
-  );
+  const [notedDate, setNotedDate, todayIso] = useLocalDateField(existingAllergy?.notedDate);
   const [notes, setNotes] = useState(existingAllergy?.notes ?? '');
   const [error, setError] = useState('');
 
@@ -668,7 +673,7 @@ export function AllergyFormSheet({
       category,
       reaction: reaction.trim() || '—',
       severity,
-      notedDate: notedDate || TODAY_ISO,
+      notedDate: notedDate || todayIso,
       notes: notes.trim(),
     });
     onClose();
@@ -863,9 +868,7 @@ export function VaccinationFormSheet({
   const [doseLabel, setDoseLabel] = useState(
     existingVaccination?.doseLabel ?? ''
   );
-  const [dateAdministered, setDateAdministered] = useState(
-    existingVaccination?.dateAdministered ?? TODAY_ISO
-  );
+  const [dateAdministered, setDateAdministered] = useLocalDateField(existingVaccination?.dateAdministered);
   const [nextDueDate, setNextDueDate] = useState(
     existingVaccination?.nextDueDate ?? ''
   );
@@ -1090,7 +1093,7 @@ export function HealthHistoryFormSheet({
   const [category, setCategory] = useState<HealthHistoryCategory>(
     existingItem?.category ?? 'Past Visit'
   );
-  const [date, setDate] = useState(existingItem?.date ?? TODAY_ISO);
+  const [date, setDate, todayIso] = useLocalDateField(existingItem?.date);
   const [provider, setProvider] = useState(existingItem?.provider ?? '');
   const [notes, setNotes] = useState(existingItem?.notes ?? '');
   const [error, setError] = useState('');
@@ -1106,7 +1109,7 @@ export function HealthHistoryFormSheet({
       memberId,
       title: title.trim(),
       category,
-      date: date || TODAY_ISO,
+      date: date || todayIso,
       provider: provider.trim() || '—',
       notes: notes.trim(),
     });
@@ -1289,7 +1292,7 @@ export function MedicalDocumentFormSheet({
     existingDocument?.category ?? 'Lab Summary'
   );
   const [folder, setFolder] = useState(existingDocument?.folder ?? '');
-  const [date, setDate] = useState(existingDocument?.date ?? TODAY_ISO);
+  const [date, setDate, todayIso] = useLocalDateField(existingDocument?.date);
   const [provider, setProvider] = useState(existingDocument?.provider ?? '');
   const [fileName, setFileName] = useState(existingDocument?.fileName ?? '');
   const [fileSizeLabel, setFileSizeLabel] = useState(
@@ -1322,7 +1325,7 @@ export function MedicalDocumentFormSheet({
       title: title.trim(),
       category,
       folder: folder.trim() || ext.docCategory[category],
-      date: date || TODAY_ISO,
+      date: date || todayIso,
       provider: provider.trim() || '—',
       fileName:
         fileName.trim() ||
@@ -1542,9 +1545,7 @@ export function ReminderFormSheet({
         : members[0]?.id ?? '')
   );
   const [title, setTitle] = useState(existingReminder?.title ?? '');
-  const [date, setDate] = useState(
-    existingReminder?.date ?? defaultDate ?? TODAY_ISO
-  );
+  const [date, setDate] = useLocalDateField(existingReminder?.date ?? defaultDate);
   const [time, setTime] = useState(existingReminder?.time ?? '09:00 AM');
   const [category, setCategory] = useState<FamilyReminder['category']>(
     existingReminder?.category ?? 'Wellness'

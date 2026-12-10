@@ -21,10 +21,11 @@ import { getStrings } from '../utils/i18n';
 import { getExtendedStrings } from '../utils/i18nExtended';
 import { getCharacterStrings } from '../utils/characterI18n';
 import { getConnectStrings } from '../utils/connectI18n';
-import { TODAY_ISO } from '../utils/medicationHelpers';
+import { parseLocalDateIso } from '../utils/medicationHelpers';
 import { MemberAvatar } from './MemberAvatar';
 
 interface SeniorTodayViewProps {
+  todayIso: string;
   members: FamilyMember[];
   settings: AppSettings;
   selectedMemberId: string;
@@ -42,6 +43,7 @@ interface SeniorTodayViewProps {
 }
 
 export function SeniorTodayView({
+  todayIso,
   members,
   settings,
   selectedMemberId,
@@ -63,8 +65,7 @@ export function SeniorTodayView({
   const cStr = getConnectStrings(settings.language);
   const memberById = Object.fromEntries(members.map((m) => [m.id, m]));
 
-  const [y, m, d] = TODAY_ISO.split('-').map(Number);
-  const todayLabel = new Date(y, m - 1, d).toLocaleDateString(strings.locale, {
+  const todayLabel = parseLocalDateIso(todayIso).toLocaleDateString(strings.locale, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
@@ -87,7 +88,7 @@ export function SeniorTodayView({
 
   const nextAppointment = [...appointments]
     .filter((a) =>
-      selectedMemberId === 'all' ? true : a.memberId === selectedMemberId
+      a.date >= todayIso && (selectedMemberId === 'all' || a.memberId === selectedMemberId)
     )
     .sort((a, b) => a.date.localeCompare(b.date))[0];
 
@@ -349,14 +350,7 @@ export function SeniorTodayView({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={onOpenHealthSync}
-              className="w-full min-h-[54px] px-4 rounded-2xl bg-[#FFF1E8] dark:bg-[#34282C] border-2 border-[#D95765]/30 text-[#B83D4C] dark:text-[#FFB3AC] text-base font-bold inline-flex items-center justify-center gap-2.5"
-            >
-              <Smartphone className="w-5 h-5" />
-              <span>{cStr.seniorSyncPhoneBtn}</span>
-            </button>
+            <></>
           </section>
 
           {/* 3. Completed Today (Only shown when at least 1 dose is done) */}
