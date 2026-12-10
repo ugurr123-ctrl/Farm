@@ -1,6 +1,16 @@
 workflows:
   ios-simulator:
     name: Famivelle — iOS simulator (no signing)
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: '*'
+          include: false
+          source: true
+        - pattern: ci/famivelle-ios-check
+          include: true
+          source: true
     instance_type: mac_mini_m2
     max_build_duration: 25
     environment:
@@ -24,41 +34,3 @@ workflows:
       - Famivelle-simulator.zip
       - /tmp/xcodebuild_logs/*.log
 
-  ios-testflight:
-    name: Famivelle — signed internal TestFlight upload
-    instance_type: mac_mini_m2
-    max_build_duration: 35
-    integrations:
-      app_store_connect: party-box
-    environment:
-      xcode: latest
-      node: v24
-      ios_signing:
-        provisioning_profiles:
-          - famivelle-appstore
-        certificates:
-          - party-box-distribution
-    scripts:
-      - name: Install, type-check, and sync the offline web app
-        script: |
-          set -euo pipefail
-          npm ci
-          npm run lint
-          npm run ios:sync
-      - name: Set unique build number and apply existing signing identity
-        script: |
-          set -euo pipefail
-          python3 scripts/set-ios-build.py "${PROJECT_BUILD_NUMBER:?Missing Codemagic project build number}"
-          xcode-project use-profiles --project ios/App/App.xcodeproj --custom-export-options='{"testFlightInternalTestingOnly":true}'
-      - name: Archive signed IPA
-        script: |
-          set -euo pipefail
-          xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
-    artifacts:
-      - build/ios/ipa/*.ipa
-      - /tmp/xcodebuild_logs/*.log
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: false
-        submit_to_app_store: false
