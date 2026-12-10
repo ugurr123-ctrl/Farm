@@ -23,9 +23,11 @@ async function act(user) {
 }
 async function rows(table) { return Number(await one('select count(*) as value from public.'+table)); }
 await db.exec(await readFile(new URL('../migrations/20261210082500_famivelle_bulk_share.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('../migrations/20261210083000_famivelle_measurement_sharing.sql',import.meta.url),'utf8'));
 await db.exec('set role anon');
 await assert.rejects(() => db.query('select public.fv_set_all_sharing($1,$2,true)',[organizer,parent]), /permission denied/);
 await assert.rejects(() => rows('fv_groups'), /permission denied/);
+await assert.rejects(() => rows('fv_measurement_shares'), /permission denied/);
 await act(organizer);
 const group = await one("select public.fv_create_family('Fictional family','Organizer') as value");
 const invite1 = await one("select public.fv_create_invite($1) as value",[group]);
@@ -71,6 +73,31 @@ for (const flag of [true, true]) await db.query('select public.fv_set_all_sharin
 await act(organizer);
 assert.equal(await rows('fv_medication_plans'),1);
 assert.equal(await rows('fv_dose_logs'),1);
+assert.equal(await rows('fv_measurement_shares'),0); // Bulk medication consent is not measurement consent.
+await act(parent);
+const share = (recipient, kind, source, value, secondary=null) =>
+  db.query("select public.fv_share_measurement($1,$2,$3,$4,now(),$5,$6)",[group,recipient,kind,source,value,secondary]);
+await assert.rejects(() => share(outsider,'heart_rate','apple_health',70),/Choose another member/);
+await assert.rejects(() => share(organizer,'blood_pressure','manual',118),/check constraint/);
+await share(organizer,'heart_rate','apple_health',70);
+await share(organizer,'heart_rate','apple_health',72);
+await share(relative,'blood_pressure','manual',118,77);
+await act(organizer);
+assert.equal(await rows('fv_measurement_shares'),1);
+assert.equal(Number(await one("select value from public.fv_measurement_shares where kind='heart_rate'")),72);
+assert.equal((await db.query("update public.fv_measurement_shares set value=99")).affectedRows,0);
+assert.equal((await db.query("delete from public.fv_measurement_shares")).affectedRows,0);
+await act(relative);
+assert.equal(await rows('fv_measurement_shares'),1);
+assert.equal(Number(await one("select secondary as value from public.fv_measurement_shares")),77);
+await act(parent);
+await db.query("delete from public.fv_measurement_shares where viewer_id=$1",[organizer]);
+await act(organizer);
+assert.equal(await rows('fv_measurement_shares'),0);
+await db.exec('reset role; alter table public.fv_measurement_shares disable trigger fv_measurement_share_timestamp');
+await db.exec("update public.fv_measurement_shares set expires_at=now()-interval '1 hour'; alter table public.fv_measurement_shares enable trigger fv_measurement_share_timestamp");
+await act(relative);
+assert.equal(await rows('fv_measurement_shares'),0);
 await act(parent);
 await db.query('select public.fv_set_all_sharing($1,$2,false)',[group,organizer]);
 await act(organizer);
@@ -84,5 +111,6 @@ assert.equal(await rows('fv_groups'),0);
 assert.equal(await rows('fv_dose_logs'),0);
 await db.exec('reset role');
 assert.equal(await rows('fv_shares'),0);
+assert.equal(await rows('fv_measurement_shares'),0);
 await db.close();
-console.log('Family authorization scenario passed: anonymous and outsider isolation, expired and reused tokens, independent read-only grants, revocation, bulk sharing for only one recipient, and leave.');
+console.log('Family authorization scenario passed: anonymous and outsider isolation, expired and reused tokens, independent read-only grants, revocation, one-recipient bulk sharing, separate read-only measurements, expiry, access removal after revocation, and leave.');

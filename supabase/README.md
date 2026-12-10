@@ -9,3 +9,10 @@ This migration is a database foundation and does not connect the native app to a
 
 ## Share all with one member
 The app should show the chosen recipient and list the exact categories before confirming **Share both** (medication schedule and dose history). Explicitly say that Apple Health measurements, manually recorded vitals, notes and files are not included. Use `fv_set_all_sharing(group_id, recipient_id, true)`; false revokes all outgoing category permissions for this recipient only. Keep individual toggles available. Future categories must ask for fresh consent and must never inherit an earlier “share all”.
+
+## Health measurements: separate, one-recipient consent
+The measurement migration adds a separate sharing path; an invitation or **Share both** never enables it. By default no reading is uploaded. Ask after showing the specific recipient, reading, origin (manual or Apple Health), measurement time, and seven-day visibility. Each deliberate send replaces only that recipient's previous copy of that metric. No background export, live monitoring, dosing or clinical interpretation. Units: steps, bpm, kg, mmHg (paired), mg/dL, °C. Never show a step total as a single instant measurement; display the local day and update time.
+
+The recipient cannot edit, re-share through the API, or read other metrics. The member can revoke by deleting the shared copy; leaving removes related copies via foreign keys. A copy becomes invisible to the recipient at expiry, but implement scheduled physical expiry deletion in the production backend, enforce retention in backups, and verify logout/revocation on both clients. Do not add analytics, session replay, crash payloads, notification details, export to iCloud, or offline recipient caching for these measurements.
+
+The current client is still local-only. Before connecting real data, implement explicit consent per send, verify each account and its own reading, test with fictional data on two devices, review the HealthKit/Apple terms and applicable health-data requirements, and update the disclosure and privacy policy. Do not describe this database migration as production sharing.
