@@ -120,29 +120,19 @@ export function formatNowTimeLabel(): string {
   });
 }
 
-export function computeSnoozeUntilLabel(
-  baseTime24: string | undefined,
-  minutesToAdd: number
-): string {
-  const base = new Date();
-  if (baseTime24 && baseTime24 !== 'PRN') {
+export function computeSnoozeTarget(baseTime24: string | undefined, minutesToAdd: number): Date {
+  const now = new Date();
+  const planned = new Date(now);
+  if (baseTime24 && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(baseTime24)) {
     const [h, m] = baseTime24.split(':').map(Number);
-    if (!Number.isNaN(h) && !Number.isNaN(m)) {
-      const scheduled = new Date();
-      scheduled.setHours(h, m, 0, 0);
-      // Use whichever is later so snoozing feels natural
-      const anchor = scheduled.getTime() > base.getTime() ? scheduled : base;
-      const target = new Date(anchor.getTime() + minutesToAdd * 60_000);
-      return target.toLocaleTimeString('en-US', {
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-    }
+    planned.setHours(h, m, 0, 0);
   }
-  const target = new Date(base.getTime() + minutesToAdd * 60_000);
-  return target.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
+  return new Date(Math.max(now.getTime(), planned.getTime()) + minutesToAdd * 60_000);
+}
+
+export function computeSnoozeUntilLabel(baseTime24: string | undefined, minutesToAdd: number): string {
+  return computeSnoozeTarget(baseTime24, minutesToAdd).toLocaleTimeString('en-US', {
+    hour: 'numeric', minute: '2-digit',
   });
 }
 

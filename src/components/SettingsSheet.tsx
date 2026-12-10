@@ -1,3 +1,4 @@
+import { DoseNotificationSettings } from './DoseNotificationSettings';
 import { organizerNote } from '../utils/publicRelease';
 import { getCharacterStrings } from '../utils/characterI18n';
 import { useState } from 'react';
@@ -136,6 +137,8 @@ export function SettingsSheet({
             </button>
           </div>
         </section>
+
+        <DoseNotificationSettings language={settings.language} />
 
         {/* Accessibility & Appearance */}
         <section aria-labelledby="set-access-heading">

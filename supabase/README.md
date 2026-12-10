@@ -1,0 +1,8 @@
+# Famivelle family-plan backend (staging foundation)
+This migration is a database foundation and does not connect the native app to a server. Do not deploy it with real records before the consent UI, account lifecycle and deployment checks are complete.
+
+- Each adult uses their own authenticated account. The organizer invites members; an expiring, single-use link adds membership only, not permission to read anyone's medication records. In staging use verified, non-anonymous accounts and test data.
+- All household members can see household and member nicknames. The record owner can allow or revoke read access per recipient and per category (medication schedules vs. dose history). An organizer is not automatically a reader and cannot grant themselves access. Leaving removes the member's cloud plan/history and all their group grants; show that explicitly at confirmation. App-local records are independent.
+- The cloud model does not contain HealthKit measurements, vital readings, uploaded files or medical notes. Do not bulk upload current device data or example records. A future opt-in flow should list exactly the recipient and category, provide a revoke action, and clear family cloud caches on revocation/sign-out.
+- Before connecting the app: create a dedicated staging project under the owner's account, configure verified sign-in and mobile redirect/session storage, apply the migration, test with two real authenticated test accounts on separate devices, add account deletion and organizer transfer/closure, and verify audit, retention, privacy notice and applicable health-data obligations. Do not promote to production or reuse another app's database/service-role key.
+- No purchase, billing or family subscription is configured by this migration.

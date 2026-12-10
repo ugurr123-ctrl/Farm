@@ -1,3 +1,4 @@
+import { setDoseNotificationsEnabled, useDoseNotifications } from './utils/doseNotifications';
 import { setAppleHealthEnabled } from './utils/appleHealth';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -34,7 +35,7 @@ import {
 } from './data/sampleData';
 import {
   buildDailyDoseSlots,
-  computeSnoozeUntilLabel,
+  computeSnoozeTarget,
   formatNowTimeLabel,
   getLocalDateIso,
   useLocalDateIso,
@@ -131,6 +132,7 @@ export default function App() {
   } = appState;
 
   const showOnboarding = !settings.onboardingCompleted;
+  useDoseNotifications(medications, medicationHistory, settings.language, !showOnboarding && !hasSampleHousehold(appState));
 
   // Sync Dark Mode, Senior Mode, Language & RTL direction on root html element
   useEffect(() => {
@@ -280,7 +282,7 @@ export default function App() {
     (
       slot: ScheduledDoseSlot,
       status: 'taken' | 'snoozed' | 'skipped',
-      options?: { snoozedUntil?: string; note?: string }
+      options?: { snoozedUntil?: string; snoozedUntilIso?: string; note?: string }
     ) => {
       const recordId = `rec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const med = slot.medication;
@@ -312,6 +314,7 @@ export default function App() {
           recordedAtLabel: nowLabel,
           recordedAtIso: new Date().toISOString(),
           snoozedUntil: options?.snoozedUntil,
+          snoozedUntilIso: options?.snoozedUntilIso,
           note: options?.note,
           stockDeducted: nextDeducted,
         };
@@ -399,9 +402,11 @@ export default function App() {
   const handleConfirmSnooze = useCallback(
     (slot: ScheduledDoseSlot, minutes: number, note: string) => {
       if (slot.date !== getLocalDateIso()) return;
-      const until = computeSnoozeUntilLabel(slot.scheduledTime24, minutes);
+      const target = computeSnoozeTarget(slot.scheduledTime24, minutes);
+      const until = target.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
       recordSlotStatus(slot, 'snoozed', {
         snoozedUntil: until,
+        snoozedUntilIso: target.toISOString(),
         note: note || undefined,
       });
     },
@@ -1108,6 +1113,7 @@ export default function App() {
   };
 
   const handleClearAllData = () => {
+    setDoseNotificationsEnabled(false);
     setAppleHealthEnabled(false);
     clearFamivelleState();
     setAppState(
@@ -1127,6 +1133,7 @@ export default function App() {
   const handleLoadSampleData = () => {
     setAppleHealthEnabled(false);
     if (members.length > 0) return;
+    setDoseNotificationsEnabled(false);
     setAppState(sanitizePublicState(getSampleFamivelleState(settings)));
     setSelectedMemberId('all');
     setProfileGateOpen(false);

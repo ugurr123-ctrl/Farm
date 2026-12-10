@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import HealthKit
+import UserNotifications
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -49,6 +50,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 final class FamivelleBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(FamivelleHealthPlugin())
+        let doseNotifications = FamivelleDoseNotificationsPlugin()
+        bridge?.registerPluginInstance(doseNotifications)
+        bridge?.notificationRouter.localNotificationHandler = doseNotifications
     }
 }
 
@@ -142,5 +146,99 @@ final class FamivelleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
                 continuation.resume(returning: statistics?.sumQuantity()?.doubleValue(for: .count()))
             })
         }
+    }
+}
+
+@objc(FamivelleDoseNotificationsPlugin)
+final class FamivelleDoseNotificationsPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
+    let identifier = "FamivelleDoseNotificationsPlugin"
+    let jsName = "FamivelleDoseNotifications"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "permission", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ask", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reconcile", returnType: CAPPluginReturnPromise)
+    ]
+    private let center = UNUserNotificationCenter.current()
+    private let prefix = "famivelle-dose-"
+
+    private func permissionStatus() async -> String {
+        let settings = await center.notificationSettings()
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral: return "allowed"
+        case .notDetermined: return "prompt"
+        default: return "blocked"
+        }
+    }
+
+    @objc func permission(_ call: CAPPluginCall) {
+        Task { call.resolve(["status": await permissionStatus()]) }
+    }
+
+    @objc func ask(_ call: CAPPluginCall) {
+        Task {
+            do {
+                if await permissionStatus() == "prompt" {
+                    _ = try await center.requestAuthorization(options: [.alert, .sound])
+                }
+                call.resolve(["status": await permissionStatus()])
+            } catch {
+                call.reject("Notification authorization failed")
+            }
+        }
+    }
+
+    // JS serializes reconciliation. Only the app-owned dose identifiers are changed.
+    @objc func reconcile(_ call: CAPPluginCall) {
+        let times = call.getArray("times", NSNumber.self) ?? []
+        let title = call.getString("title") ?? "Famivelle"
+        let body = call.getString("body") ?? "Check your medication schedule"
+        let disabled = call.getBool("disabled") ?? true
+        Task {
+            let permission = await permissionStatus()
+            let owned = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(prefix) }
+            if disabled || permission != "allowed" {
+                center.removePendingNotificationRequests(withIdentifiers: owned.map(\.identifier))
+                let delivered = await center.deliveredNotifications().filter { $0.request.identifier.hasPrefix(prefix) }
+                center.removeDeliveredNotifications(withIdentifiers: delivered.map { $0.request.identifier })
+                call.resolve()
+                return
+            }
+
+            let now = Date().timeIntervalSince1970
+            let seconds = Set(times.compactMap { input -> Int64? in
+                let time = input.doubleValue / 1_000
+                guard time.isFinite, time > now, time < now + (15 * 86_400) else { return nil }
+                return Int64(ceil(time))
+            }).sorted().prefix(60)
+            let desiredIDs = Set(seconds.map { prefix + String($0) })
+            let outdated = owned.filter { !desiredIDs.contains($0.identifier) }
+            center.removePendingNotificationRequests(withIdentifiers: outdated.map(\.identifier))
+            let existing = Dictionary(uniqueKeysWithValues: owned.map { ($0.identifier, $0) })
+            do {
+                for time in seconds {
+                    let id = prefix + String(time)
+                    if let prior = existing[id], prior.content.title == title, prior.content.body == body { continue }
+                    let delay = Double(time) - Date().timeIntervalSince1970
+                    if delay < 1 { continue }
+                    let content = UNMutableNotificationContent()
+                    content.title = title
+                    content.body = body
+                    content.sound = .default
+                    let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
+                    try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+                }
+                call.resolve()
+            } catch {
+                call.reject("Unable to finish updating medication notifications")
+            }
+        }
+    }
+
+    func willPresent(notification: UNNotification) -> UNNotificationPresentationOptions {
+        return notification.request.identifier.hasPrefix(prefix) ? [.banner, .sound] : []
+    }
+
+    func didReceive(response: UNNotificationResponse) {
+        // Opening the app never records an intake.
     }
 }

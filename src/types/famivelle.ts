@@ -136,6 +136,7 @@ export interface MedicationRecord {
   recordedAtLabel: string;
   recordedAtIso: string;
   snoozedUntil?: string;
+  snoozedUntilIso?: string;
   note?: string;
   stockDeducted: number;
 }
