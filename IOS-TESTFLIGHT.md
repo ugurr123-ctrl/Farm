@@ -65,3 +65,9 @@ in this repository.
 Reference: [Capacitor SPM](https://capacitorjs.com/docs/v8/ios/spm),
 [Codemagic signing](https://docs.codemagic.io/yaml-code-signing/signing-ios/),
 and [Codemagic publishing](https://docs.codemagic.io/yaml-publishing/app-store-connect/).
+
+## HealthKit branch: before signing or external distribution
+
+- Enable HealthKit on the Famivelle App ID (`com.ugurbilgin.famivelle`) in Apple Developer. Do not enable clinical records, background delivery, or any write access. Regenerate a HealthKit-compatible App Store provisioning profile and make that profile available to the signing workflow. The older profile was issued before HealthKit; do not start a signed build using it and do not change other apps’ profiles or certificates.
+- Run the unsigned iOS workflow first. Then test the signed internal build on a physical iPhone with test data: initially off, grant only steps and heart rate, deny the others, refresh after revocation, toggle off during a refresh, relaunch and confirm it stays off, navigate to another profile and the example household, and verify date/unit formatting and the device-local day boundary. The app can’t distinguish “permission denied” from “no readings.”
+- My Apple Health only reads and displays available data on that same device. It does not monitor continuously, send alerts, or share between devices. Record permissions, privacy policy, and review notes should reflect the actual release.

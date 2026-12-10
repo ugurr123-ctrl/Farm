@@ -1,3 +1,4 @@
+import { setAppleHealthEnabled } from './utils/appleHealth';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, RotateCcw } from 'lucide-react';
@@ -1107,6 +1108,7 @@ export default function App() {
   };
 
   const handleClearAllData = () => {
+    setAppleHealthEnabled(false);
     clearFamivelleState();
     setAppState(
       getDefaultFamivelleState({
@@ -1123,6 +1125,7 @@ export default function App() {
   };
 
   const handleLoadSampleData = () => {
+    setAppleHealthEnabled(false);
     if (members.length > 0) return;
     setAppState(sanitizePublicState(getSampleFamivelleState(settings)));
     setSelectedMemberId('all');

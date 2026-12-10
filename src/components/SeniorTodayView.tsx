@@ -1,3 +1,5 @@
+import { hasSampleHousehold } from '../utils/publicRelease';
+import { AppleHealthCard } from './AppleHealthCard';
 import {
   Activity,
   AlarmClock,
@@ -388,6 +390,10 @@ export function SeniorTodayView({
                 ))}
               </div>
             </section>
+          )}
+
+          {(selectedMemberId === 'all' || members.length === 1) && !hasSampleHousehold({ members }) && (
+            <AppleHealthCard key={todayIso} language={settings.language} labels={strings.vitals} />
           )}
 
           {/* 4. Next Doctor Visit (Only if scheduled) */}
