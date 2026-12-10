@@ -121,7 +121,7 @@ body,
   }
 }
 
-/* Avoid iOS focus/double-tap zoom without disabling accessibility pinch zoom. */
+/* Avoid iOS focus and double-tap zoom; only the native app locks pinch. */
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;

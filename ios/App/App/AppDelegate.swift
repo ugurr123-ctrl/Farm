@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 import Capacitor
 import HealthKit
 import UserNotifications
@@ -49,6 +50,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 @objc(FamivelleBridgeViewController)
 final class FamivelleBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
+        // Keep page gestures fixed-scale without changing iOS accessibility settings.
+        webView?.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView?.scrollView.bouncesZoom = false
         bridge?.registerPluginInstance(FamivelleHealthPlugin())
         let doseNotifications = FamivelleDoseNotificationsPlugin()
         bridge?.registerPluginInstance(doseNotifications)
