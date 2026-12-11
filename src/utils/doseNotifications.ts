@@ -1,3 +1,4 @@
+import { appStorage } from './accountScope';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { useEffect } from 'react';
 import type { AppLanguage, Medication, MedicationRecord } from '../types/famivelle';
@@ -6,10 +7,10 @@ import { planDoseReminders } from './doseReminderPlan';
 const pref = 'famivelle:dose-notifications:enabled';
 const changed = 'famivelle-dose-notifications-changed';
 export const isIOSNotifications = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
-export const doseNotificationsEnabled = () => localStorage.getItem(pref) === '1';
+export const doseNotificationsEnabled = () => appStorage.getItem(pref) === '1';
 export function setDoseNotificationsEnabled(enabled: boolean) {
-  if (enabled) localStorage.setItem(pref, '1');
-  else localStorage.removeItem(pref);
+  if (enabled) appStorage.setItem(pref, '1');
+  else appStorage.removeItem(pref);
   window.dispatchEvent(new Event(changed));
 }
 
@@ -58,4 +59,12 @@ export function useDoseNotifications(medications: Medication[], history: Medicat
       window.removeEventListener(changed, renew);
     };
   }, [medications, history, language, eligible]);
+}
+
+export function cancelAccountReminders(language: AppLanguage) {
+  if (!isIOSNotifications()) return Promise.resolve();
+  ++latest;
+  return queue = queue.catch(() => {}).then(() => doseNotificationBridge.reconcile({
+    times: [], title: 'Famivelle', body: reminderCopy[language][3], disabled: true,
+  }));
 }

@@ -48,6 +48,7 @@ interface OnboardingViewProps {
   settings: AppSettings;
   hasExistingMembers: boolean;
   initialName?: string;
+  chosenTier?: PlanTier;
   onChangeLanguage: (lang: AppLanguage) => void;
   onComplete: (result: OnboardingResult) => void;
   onSkip: () => void;
@@ -77,6 +78,7 @@ export function OnboardingView({
   settings,
   hasExistingMembers,
   initialName = '',
+  chosenTier,
   onChangeLanguage,
   onComplete,
   onSkip,
@@ -88,8 +90,8 @@ export function OnboardingView({
   const oStr = getOnboardingStrings(settings.language);
   const intro = localIntro(settings.language);
 
-  const [step, setStep] = useState<number>(1);
-  const planTier: PlanTier = 'extended';
+  const [step, setStep] = useState<number>(chosenTier ? 3 : 1);
+  const planTier: PlanTier = chosenTier ?? 'extended';
   const [name, setName] = useState<string>(initialName || settings.caregiverName || '');
   const [relationship, setRelationship] = useState<string>('');
   const [ageInput, setAgeInput] = useState<string>('');
@@ -178,7 +180,7 @@ export function OnboardingView({
   };
 
   const goBack = () => {
-    if (step > 1) {
+    if (step > (chosenTier ? 3 : 1)) {
       setStep((s) => s - 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -198,7 +200,7 @@ export function OnboardingView({
             Famivelle
           </span>
           <span className="text-xs font-medium text-[#6A5B60] dark:text-[#D2C0C5] tabular-nums whitespace-nowrap">
-            {oStr.stepOf(step, TOTAL_STEPS)}
+            {oStr.stepOf(chosenTier ? step - 2 : step, chosenTier ? 2 : TOTAL_STEPS)}
           </span>
         </div>
 
@@ -234,7 +236,7 @@ export function OnboardingView({
         aria-valuemin={1}
         aria-valuemax={TOTAL_STEPS}
         aria-valuenow={step}
-        aria-label={oStr.stepOf(step, TOTAL_STEPS)}
+        aria-label={oStr.stepOf(chosenTier ? step - 2 : step, chosenTier ? 2 : TOTAL_STEPS)}
         className="grid grid-cols-4 gap-2 mb-6"
       >
         {Array.from({ length: TOTAL_STEPS }).map((_, index) => {
@@ -786,7 +788,7 @@ export function OnboardingView({
 
       {/* Thumb-Friendly Bottom Action Bar */}
       <footer className="pt-6 pb-2 flex flex-wrap items-center justify-between gap-3">
-        {step > 1 ? (
+        {step > (chosenTier ? 3 : 1) ? (
           <button
             type="button"
             onClick={goBack}

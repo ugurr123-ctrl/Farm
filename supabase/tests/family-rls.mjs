@@ -10,12 +10,16 @@ const [organizer, parent, outsider, relative] = actors;
 await db.exec(`
   create role anon; create role authenticated;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email_confirmed_at timestamptz default now());
+  create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null
+    references auth.users(id) on delete cascade, created_at timestamptz not null default now());
+  create function auth.jwt() returns jsonb language sql stable
+  as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
   create function auth.uid() returns uuid language sql stable
   as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
   grant usage on schema auth to authenticated;
 `);
-for(const actor of actors) await db.query('insert into auth.users values ($1)',[actor]);
+for(const actor of actors) await db.query('insert into auth.users (id) values ($1)',[actor]);
 await db.exec(await readFile(new URL('../migrations/20261210080000_famivelle_family.sql',import.meta.url),'utf8'));
 async function act(user) {
   await db.exec('reset role; set role authenticated');
@@ -112,5 +116,32 @@ assert.equal(await rows('fv_dose_logs'),0);
 await db.exec('reset role');
 assert.equal(await rows('fv_shares'),0);
 assert.equal(await rows('fv_measurement_shares'),0);
+await db.exec(await readFile(new URL('../migrations/20261211171500_famivelle_account_deletion.sql',import.meta.url),'utf8'));
+const session = await one("insert into auth.sessions(user_id) values ($1) returning id as value",[organizer]);
+const claims = id => db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:id})]);
+await db.exec('set role anon');
+await assert.rejects(()=>db.query("select public.fv_delete_own_account()"),/permission denied/);
+await act(parent);
+await claims(session);
+await assert.rejects(()=>db.query("select public.fv_delete_own_account()"),/Recent sign-in required/);
+await act(organizer);
+await claims(session);
+await assert.rejects(()=>db.query("select public.fv_delete_own_account()"),/Transfer or close owned family first/);
+await db.exec('reset role');
+await db.query("update auth.sessions set created_at=now()-interval '11 minutes' where id=$1",[session]);
+await act(organizer);
+await assert.rejects(()=>db.query("select public.fv_delete_own_account()"),/Recent sign-in required/);
+await db.exec('reset role');
+const recent = await one("insert into auth.sessions(user_id) values ($1) returning id as value",[outsider]);
+await act(outsider);
+const emptyGroup = await one("select public.fv_create_family('Empty','Outsider') as value");
+await claims(recent);
+await db.query("select public.fv_delete_own_account()");
+await assert.rejects(()=>db.query("select public.fv_delete_own_account()"),/Recent sign-in required/);
+await db.exec('reset role');
+assert.equal(await one("select exists(select 1 from auth.users where id=$1) as value",[outsider]),false);
+assert.equal(await one("select exists(select 1 from public.fv_groups where id=$1) as value",[emptyGroup]),false);
+assert.equal(await one("select exists(select 1 from auth.sessions where id=$1) as value",[recent]),false);
+assert.equal(await one("select exists(select 1 from public.fv_groups where id=$1) as value",[group]),true);
 await db.close();
-console.log('Family authorization scenario passed: anonymous and outsider isolation, expired and reused tokens, independent read-only grants, revocation, one-recipient bulk sharing, separate read-only measurements, expiry, access removal after revocation, and leave.');
+console.log('Family authorization scenario passed: anonymous and outsider isolation, expired and reused tokens, independent read-only grants, revocation, one-recipient bulk sharing, separate read-only measurements, expiry, access removal after revocation, leave, and verified self-deletion.');

@@ -1,3 +1,4 @@
+import { appStorage } from './utils/accountScope';
 import { updateDoseStock } from './utils/doseStock';
 import { AppleHealthCard } from './components/AppleHealthCard';
 import { BottomSheet } from './components/BottomSheet';
@@ -15,6 +16,7 @@ import {
   AllergyRecord,
   Appointment,
   AppSettings,
+  AppLanguage,
   CareRole,
   FamilyActivityItem,
   FamilyMember,
@@ -61,6 +63,7 @@ import { getStrings } from './utils/i18n';
 import { sanitizePublicState, hasSampleHousehold, sampleLabel } from './utils/publicRelease';
 import { getExtendedStrings } from './utils/i18nExtended';
 import { getCharacterStrings } from './utils/characterI18n';
+import { getPlanStrings } from './utils/planI18n';
 import { getOnboardingStrings } from './utils/onboardingI18n';
 import { BottomNav } from './components/BottomNav';
 import { TodayView } from './components/TodayView';
@@ -98,9 +101,13 @@ function makeActivity(
   };
 }
 
-export default function App() {
+export default function App({ accountPlan, accountLanguage, accountControls }: { accountPlan?: PlanTier; accountLanguage?: AppLanguage; accountControls?: React.ReactNode } = {}) {
   const [appState, setAppState] = useState<PersistedFamivelleState>(() =>
-    sanitizePublicState(loadFamivelleState())
+    (() => {
+      const state = sanitizePublicState(loadFamivelleState(), accountPlan);
+      if (accountLanguage && !state.settings.onboardingCompleted) state.settings.language = accountLanguage;
+      return state;
+    })()
   );
   const initialUiView = useMemo(
     () => loadUiViewState(appState.members.map((m) => m.id)),
@@ -118,7 +125,7 @@ export default function App() {
   const [profileGateOpen, setProfileGateOpen] = useState<boolean>(
     initialUiView.profileGateOpen
   );
-  const [permissionsIntroSeen, setPermissionsIntroSeen] = useState(() => localStorage.getItem(permissionIntroKey) === '1');
+  const [permissionsIntroSeen, setPermissionsIntroSeen] = useState(() => appStorage.getItem(permissionIntroKey) === '1');
   const [familyViewProfile, setFamilyViewProfile] = useState('all');
   const [pendingProfileAction, setPendingProfileAction] = useState<NonNullable<ActiveSheetState> | null>(null);
   const [sheet, setSheet] = useState<ActiveSheetState>(null);
@@ -147,7 +154,7 @@ export default function App() {
   const showDevicePermissions = isIOSNotifications() && !permissionsIntroSeen &&
     !showOnboarding && !profileGateOpen && members.length > 0 && !hasSampleHousehold(appState);
   function finishPermissionsIntro() {
-    localStorage.setItem(permissionIntroKey, '1');
+    appStorage.setItem(permissionIntroKey, '1');
     setPermissionsIntroSeen(true);
     window.scrollTo({ top: 0 });
   }
@@ -268,8 +275,13 @@ export default function App() {
 
   const handleSelectPlanTier = () => {};
   const openAddMemberWithPlanCheck = useCallback(() => {
+    if (accountPlan && members.length >= PLAN_LIMITS[accountPlan]) {
+      const p = getPlanStrings(settings.language);
+      showToast(p.toastLimitReached(p.plans[accountPlan].name, PLAN_LIMITS[accountPlan]));
+      return;
+    }
     setSheet({ type: 'add-member' });
-  }, []);
+  }, [accountPlan, members.length, settings.language, showToast]);
   const openInviteWithPlanCheck = () => {};
 
   // Undo any medication history record & restore stock if it was taken
@@ -600,11 +612,13 @@ export default function App() {
 
   // Family Members
   const handleAddMember = (newMember: Omit<FamilyMember, 'id'>) => {
+    if (accountPlan && members.length >= PLAN_LIMITS[accountPlan]) return;
     const created: FamilyMember = {
       ...newMember,
-      id: `member-${Date.now()}`,
+      id: `member-${crypto.randomUUID()}`,
     };
     setAppState((prev) => {
+      if (accountPlan && prev.members.length >= PLAN_LIMITS[accountPlan]) return prev;
       const act = makeActivity(
         created.id,
         caregiverActor,
@@ -1141,7 +1155,7 @@ export default function App() {
   };
 
   const handleClearAllData = () => {
-    localStorage.removeItem(permissionIntroKey);
+    appStorage.removeItem(permissionIntroKey);
     setPermissionsIntroSeen(false);
     setDoseNotificationsEnabled(false);
     setAppleHealthEnabled(false);
@@ -1149,7 +1163,7 @@ export default function App() {
     setAppState(
       getDefaultFamivelleState({
         language: settings.language,
-        planTier: 'extended',
+        planTier: accountPlan ?? 'extended',
         onboardingCompleted: false,
       })
     );
@@ -1176,7 +1190,7 @@ export default function App() {
     const existingMatch = members.find(
       (m) => m.name.trim().toLowerCase() === result.name.trim().toLowerCase()
     );
-    const newMemberId = `member-${Date.now()}`;
+    const newMemberId = `member-${crypto.randomUUID()}`;
     const targetMemberId = existingMatch
       ? existingMatch.id
       : members.length < limitForNextPlan
@@ -1257,7 +1271,7 @@ export default function App() {
         settings: {
           ...prev.settings,
           caregiverName: result.name,
-          planTier: 'extended',
+          planTier: accountPlan ?? 'extended',
           seniorMode: result.preferSeniorMode,
           onboardingCompleted: true,
         },
@@ -1322,6 +1336,7 @@ export default function App() {
             : ''
         }`}
       >
+        {accountControls}
         {hasSampleHousehold(appState) && (
           <p role="note" className="mb-3 rounded-2xl border border-[#D95765]/30 bg-[#FFF1E8] px-4 py-3 text-sm font-semibold text-[#7B303C] dark:bg-[#34282C] dark:text-[#FFB3AC]">
             {sampleLabel(settings.language)}
@@ -1372,6 +1387,7 @@ export default function App() {
           >
             {showOnboarding ? (
               <OnboardingView
+                chosenTier={accountPlan}
                 settings={settings}
                 hasExistingMembers={members.length > 0}
                 initialName={settings.caregiverName || members[0]?.name || ''}

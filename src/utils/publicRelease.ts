@@ -1,10 +1,10 @@
 import type { AppLanguage, PersistedFamivelleState } from '../types/famivelle';
 import { DEFAULT_APP_SETTINGS, INITIAL_FAMILY_MEMBERS } from '../data/sampleData';
 
-export function sanitizePublicState(state: PersistedFamivelleState): PersistedFamivelleState {
+export function sanitizePublicState(state: PersistedFamivelleState, tier = 'extended' as PersistedFamivelleState['settings']['planTier']): PersistedFamivelleState {
   return {
     ...state,
-    settings: { ...state.settings, planTier: 'extended', healthSync: {
+    settings: { ...state.settings, planTier: tier, healthSync: {
       ...DEFAULT_APP_SETTINGS.healthSync, connected: false, provider: null, autoSync: false, shareWithFamily: false,
     } },
     familyCircle: { ...state.familyCircle, inviteCode: '', invites: [] },

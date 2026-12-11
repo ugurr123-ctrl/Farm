@@ -1,3 +1,4 @@
+import { appStorage } from './accountScope';
 import {
   AppLanguage,
   AppSettings,
@@ -62,7 +63,7 @@ export function loadUiViewState(validMemberIds: string[]): PersistedUiViewState 
     profileGateOpen: true,
   };
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY_UI_VIEW);
+    const raw = appStorage.getItem(STORAGE_KEY_UI_VIEW);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<PersistedUiViewState>;
     const activeTab =
@@ -92,7 +93,7 @@ export function loadUiViewState(validMemberIds: string[]): PersistedUiViewState 
 
 export function saveUiViewState(view: PersistedUiViewState): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY_UI_VIEW, JSON.stringify(view));
+    appStorage.setItem(STORAGE_KEY_UI_VIEW, JSON.stringify(view));
   } catch {
     // Ignore storage quota or private-mode errors cleanly
   }
@@ -254,7 +255,7 @@ function normalizeTask(raw: Partial<SharedCareTask>, index: number): SharedCareT
 
 export function loadFamivelleState(): PersistedFamivelleState {
   try {
-    const rawV6 = window.localStorage.getItem(STORAGE_KEY_V6);
+    const rawV6 = appStorage.getItem(STORAGE_KEY_V6);
     if (rawV6) {
       const parsed = JSON.parse(rawV6) as Partial<PersistedFamivelleState>;
       if (parsed && Array.isArray(parsed.members) && Array.isArray(parsed.medications)) {
@@ -305,7 +306,7 @@ export function loadFamivelleState(): PersistedFamivelleState {
     // Preserve language/theme preferences from earlier storage versions,
     // but start cleanly with zero auto-added family members.
     for (const legacyKey of LEGACY_KEYS) {
-      const rawLegacy = window.localStorage.getItem(legacyKey);
+      const rawLegacy = appStorage.getItem(legacyKey);
       if (!rawLegacy) continue;
       const parsed = JSON.parse(rawLegacy) as Partial<PersistedFamivelleState>;
       if (parsed?.settings) {
@@ -321,7 +322,7 @@ export function loadFamivelleState(): PersistedFamivelleState {
 
 export function saveFamivelleState(state: PersistedFamivelleState): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY_V6, JSON.stringify(state));
+    appStorage.setItem(STORAGE_KEY_V6, JSON.stringify(state));
   } catch {
     // Ignore storage quota or private-mode errors cleanly
   }
@@ -329,9 +330,9 @@ export function saveFamivelleState(state: PersistedFamivelleState): void {
 
 export function clearFamivelleState(): void {
   try {
-    window.localStorage.removeItem(STORAGE_KEY_V6);
+    appStorage.removeItem(STORAGE_KEY_V6);
     for (const k of LEGACY_KEYS) {
-      window.localStorage.removeItem(k);
+      appStorage.removeItem(k);
     }
   } catch {
     // Ignore cleanly
