@@ -1,3 +1,5 @@
+import {billing, verifiedPlan} from '../utils/billing';
+import {StorePlans} from './StorePlans';
 import {useEffect, useState, type FormEvent} from 'react';
 import {Heart, Home, User, Users} from 'lucide-react';
 import App from '../App';
@@ -29,7 +31,7 @@ const copy = {
   ar: ['تسجيل الدخول','إنشاء حساب','البريد الإلكتروني','إرسال رمز','أدخل الرمز','التحقق من الرمز','تغيير البريد','إذا أمكن، سيصلك رمز من ستة أرقام. تحقق من البريد غير المرغوب.','تعذّر إتمام العملية. تحقّق من الرمز أو حاول مجددًا.','محاولات كثيرة. انتظر دقيقة.','اختر باقتك','باقات تجريبية دون رسوم أو مشاركة بين الأجهزة.','ملفات على هذا الجهاز','متابعة','الحساب','تسجيل الخروج','حذف الحساب','هل تريد حذف الحساب وسجلاته المحلية نهائيًا؟ لا يمكن التراجع.','إلغاء','سجّل الدخول برمز جديد قبل الحذف.','سياسة الخصوصية','حاول مجددًا'],
 } as const satisfies Record<AppLanguage, readonly string[]>;
 
-export function AccountGate({api}: {api: ReturnType<typeof createAccountApi>}) {
+export function AccountGate({api, paidSandbox = false}: {api: ReturnType<typeof createAccountApi>; paidSandbox?: boolean}) {
   const [lang, setLang] = useState<AppLanguage>(() => LANGUAGE_OPTIONS.find(x => x.code === navigator.language.split('-')[0])?.code ?? 'en');
   const [register, setRegister] = useState(false);
   const [sent, setSent] = useState(false);
@@ -39,6 +41,7 @@ export function AccountGate({api}: {api: ReturnType<typeof createAccountApi>}) {
   const [error, setError] = useState('');
   const [session, setSession] = useState<AccountSession>();
   const [plan, setPlan] = useState<PlanTier>();
+  const [storeBusy, setStoreBusy] = useState(false);
   const [planEditing, setPlanEditing] = useState(false);
   const [selected, setSelected] = useState<PlanTier>('solo');
   const [confirm, setConfirm] = useState(false);
@@ -51,6 +54,25 @@ export function AccountGate({api}: {api: ReturnType<typeof createAccountApi>}) {
     document.documentElement.classList.remove('senior-mode', 'dark');
   }, [lang, session, plan, planEditing]);
 
+  useEffect(() => {
+    if (!session || !paidSandbox || planEditing || storeBusy) return;
+    let active = true;
+    let checking = false;
+    async function refresh() {
+      if (!session || document.hidden || checking) return;
+      checking = true;
+      try {
+        const result = await billing.status({accountId:session.id});
+        if (active) setPlan(verifiedPlan(result));
+      } catch { /* A temporary store error is not proof of revocation. */ }
+      finally { checking = false; }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {active=false; window.clearInterval(timer); document.removeEventListener('visibilitychange',refresh);};
+  },[session,paidSandbox,planEditing,storeBusy]);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -61,7 +83,7 @@ export function AccountGate({api}: {api: ReturnType<typeof createAccountApi>}) {
         const next = await api.verifyCode(email, code);
         setAccountScope(next.id);
         const saved = appStorage.getItem(planKey) as PlanTier;
-        setPlan(tiers.includes(saved) ? saved : undefined);
+        setPlan(!paidSandbox && tiers.includes(saved) ? saved : undefined);
         setSelected(tiers.includes(saved) ? saved : 'solo');
         setSession(next); setCode('');
       }
@@ -69,7 +91,7 @@ export function AccountGate({api}: {api: ReturnType<typeof createAccountApi>}) {
     finally { setBusy(false); }
   }
   async function leave(deleting = false) {
-    if (!session || busy) return;
+    if (!session || busy || storeBusy) return;
     setBusy(true); setError('');
     try {
       await cancelAccountReminders(lang);
@@ -95,12 +117,12 @@ export function AccountGate({api}: {api: ReturnType<typeof createAccountApi>}) {
     <summary className="flex min-h-11 cursor-pointer items-center font-semibold">{t[14]}</summary>
     {confirm ? <div className="grid gap-2 pb-2">
       <p>{t[17]}</p>
-      <button type="button" className={button} disabled={busy} onClick={() => void leave(true)}>{t[16]}</button>
+      <button type="button" className={button} disabled={busy || storeBusy} onClick={() => void leave(true)}>{t[16]}</button>
       <button type="button" className={quiet} disabled={busy} onClick={() => {setConfirm(false); setError('');}}>{t[18]}</button>
     </div> : <div className="flex flex-wrap gap-2 pb-2">
       {plan && !planEditing && <button type="button" className={quiet} disabled={busy} onClick={() => {setSelected(plan);setError('');setPlanEditing(true);window.scrollTo({top:0});}}>{p.managePlanBtn}</button>}
-      <button type="button" className={quiet} disabled={busy} onClick={() => void leave()}>{t[15]}</button>
-      <button type="button" className={quiet} disabled={busy} onClick={() => setConfirm(true)}>{t[16]}</button>
+      <button type="button" className={quiet} disabled={busy || storeBusy} onClick={() => void leave()}>{t[15]}</button>
+      <button type="button" className={quiet} disabled={busy || storeBusy} onClick={() => setConfirm(true)}>{t[16]}</button>
     </div>}
     {error && <p role="alert" className="pb-3 text-sm text-[#93293A]">{error}</p>}
   </details>;
@@ -115,6 +137,10 @@ export function AccountGate({api}: {api: ReturnType<typeof createAccountApi>}) {
       {session ? <>
         {account}
         <h1 className="mb-2 font-display text-3xl font-semibold">{t[10]}</h1>
+        {paidSandbox ? <>
+          <StorePlans accountId={session.id} lang={lang} onBusy={setStoreBusy} onPaid={tier=>{setPlan(tier);setPlanEditing(false);}} />
+          {planEditing && <button type="button" className={quiet} disabled={storeBusy} onClick={()=>setPlanEditing(false)}>{t[18]}</button>}
+        </> : <>
         <p className="mb-4 text-sm text-[#68555A]">{t[11]}</p>
         <form className="grid gap-3" onSubmit={e => {
           e.preventDefault();
@@ -136,6 +162,7 @@ export function AccountGate({api}: {api: ReturnType<typeof createAccountApi>}) {
           <button className={button} disabled={busy}>{t[13]}</button>
           {planEditing && <button type="button" className={quiet} onClick={() => {setError('');setPlanEditing(false);}}>{t[18]}</button>}
         </form>
+        </>}
       </> : <>
         <h1 className="mb-4 font-display text-3xl font-semibold">{sent ? t[4] : register ? t[1] : t[0]}</h1>
         <form className="grid gap-3" onSubmit={submit}>

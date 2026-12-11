@@ -3,6 +3,7 @@ import WebKit
 import Capacitor
 import HealthKit
 import UserNotifications
+import StoreKit
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -54,6 +55,7 @@ final class FamivelleBridgeViewController: CAPBridgeViewController {
         webView?.scrollView.pinchGestureRecognizer?.isEnabled = false
         webView?.scrollView.bouncesZoom = false
         bridge?.registerPluginInstance(FamivelleHealthPlugin())
+        bridge?.registerPluginInstance(FamivelleBillingPlugin())
         let doseNotifications = FamivelleDoseNotificationsPlugin()
         bridge?.registerPluginInstance(doseNotifications)
         bridge?.notificationRouter.localNotificationHandler = doseNotifications
@@ -244,5 +246,105 @@ final class FamivelleDoseNotificationsPlugin: CAPPlugin, CAPBridgedPlugin, Notif
 
     func didReceive(response: UNNotificationResponse) {
         // Opening the app never records an intake.
+    }
+}
+
+// This bridge is simulation/sandbox only. A production app transaction, or an
+// unverifiable environment, cannot display a payment sheet through this bridge.
+@objc(FamivelleBillingPlugin)
+final class FamivelleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "FamivelleBillingPlugin"
+    let jsName = "FamivelleBilling"
+    let pluginMethods: [CAPPluginMethod] = ["catalog", "status", "purchase", "restore"].map {
+        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
+    }
+    private let products = Set(["solo", "family", "extended"].flatMap { tier in
+        ["monthly", "yearly"].map { "com.ugurbilgin.famivelle.\(tier).\($0)" }
+    })
+
+    private func sandboxAllowed() async -> Bool {
+        guard #available(iOS 16.0, *),
+              let result = try? await AppTransaction.shared,
+              case .verified(let app) = result else { return false }
+        return app.environment == .sandbox || app.environment == .xcode
+    }
+
+    private func eligibleTransaction(_ tx: StoreKit.Transaction, owner: UUID) -> Bool {
+        guard #available(iOS 16.0, *) else { return false }
+        return (tx.environment == .sandbox || tx.environment == .xcode)
+            && tx.appAccountToken == owner && tx.productType == .autoRenewable
+            && products.contains(tx.productID) && tx.revocationDate == nil && !tx.isUpgraded
+    }
+
+    private func resolveCurrent(_ call: CAPPluginCall, owner: UUID, outcome: String = "checked") async {
+        var current: [String] = []
+        for await result in StoreKit.Transaction.currentEntitlements {
+            if case .verified(let tx) = result, eligibleTransaction(tx, owner: owner) {
+                current.append(tx.productID)
+                await tx.finish()
+            }
+        }
+        call.resolve(["ids": current, "outcome": outcome])
+    }
+
+    @objc func catalog(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            guard await sandboxAllowed() else { call.reject("Test StoreKit unavailable"); return }
+            do {
+                let available = try await Product.products(for: products)
+                call.resolve(["products": available.filter { $0.type == .autoRenewable }.map {
+                    ["id": $0.id, "displayPrice": $0.displayPrice, "name": $0.displayName]
+                }])
+            } catch { call.reject("StoreKit products unavailable") }
+        }
+    }
+
+    @objc func status(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            guard let id = call.getString("accountId"), let owner = UUID(uuidString: id),
+                  await sandboxAllowed() else { call.reject("Test StoreKit unavailable"); return }
+            await resolveCurrent(call, owner: owner)
+        }
+    }
+
+    @objc func restore(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            guard let id = call.getString("accountId"), let owner = UUID(uuidString: id),
+                  await sandboxAllowed() else { call.reject("Test StoreKit unavailable"); return }
+            do {
+                try await AppStore.sync()
+                await resolveCurrent(call, owner: owner)
+            } catch { call.reject("StoreKit restore failed") }
+        }
+    }
+
+    @objc func purchase(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            guard let id = call.getString("accountId"), let owner = UUID(uuidString: id),
+                  let sku = call.getString("productId"), products.contains(sku),
+                  await sandboxAllowed() else { call.reject("Test StoreKit unavailable"); return }
+            do {
+                for await result in StoreKit.Transaction.currentEntitlements {
+                    if case .verified(let tx) = result, products.contains(tx.productID),
+                       tx.appAccountToken != owner {
+                        call.reject("Active subscription belongs to another Famivelle account"); return
+                    }
+                }
+                guard let product = try await Product.products(for: [sku]).first,
+                      product.type == .autoRenewable else { call.reject("Unknown subscription"); return }
+                switch try await product.purchase(options: [.appAccountToken(owner)]) {
+                case .success(let result):
+                    guard case .verified(let tx) = result, eligibleTransaction(tx, owner: owner)
+                    else { call.reject("Subscription is not verified for this account"); return }
+                    await resolveCurrent(call, owner: owner, outcome: "purchased")
+                case .pending:
+                    await resolveCurrent(call, owner: owner, outcome: "pending")
+                case .userCancelled:
+                    await resolveCurrent(call, owner: owner, outcome: "cancelled")
+                @unknown default:
+                    call.reject("Unhandled StoreKit result")
+                }
+            } catch { call.reject("StoreKit purchase failed") }
+        }
     }
 }

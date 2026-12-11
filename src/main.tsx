@@ -16,10 +16,13 @@ if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') {
 
 const enableAccountTest = import.meta.env.VITE_FAMIVELLE_ACCOUNT_TEST === '1';
 const root = createRoot(document.getElementById('root')!);
-if (enableAccountTest) {
+const paidSandbox = import.meta.env.VITE_FAMIVELLE_PAID_SANDBOX === '1';
+if (paidSandbox && (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'ios')) {
+  root.render(<main className="fv-safe-content" role="alert">Famivelle · Apple ödeme testi yalnızca iPhone’da. / Apple payment test requires iPhone.</main>);
+} else if (enableAccountTest || paidSandbox) {
   try {
     const api = createAccountApi(import.meta.env.VITE_FAMIVELLE_AUTH_URL, import.meta.env.VITE_FAMIVELLE_ANON_KEY, fetch, import.meta.env.DEV);
-    root.render(<AccountGate api={api} />);
+    root.render(<AccountGate api={api} paidSandbox={paidSandbox} />);
   } catch {
     root.render(<main className="fv-safe-content" role="alert">Famivelle test · Giriş servisi ayarlanmamış. / Sign-in service not configured.</main>);
   }
