@@ -94,6 +94,7 @@ interface TodayViewProps {
   onJumpToFamily: () => void;
   onJumpToHealth: (memberId?: string) => void;
   onOpenProfileGate: () => void;
+  onOpenAddMeasurement: () => void;
   onOpenPlanSheet: () => void;
 }
 
@@ -157,6 +158,7 @@ export function TodayView({
   onJumpToFamily,
   onJumpToHealth,
   onOpenProfileGate,
+  onOpenAddMeasurement,
   onOpenPlanSheet,
 }: TodayViewProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | DoseStatus>('all');
@@ -265,12 +267,10 @@ export function TodayView({
   return (
     <div className="space-y-6 pb-8">
       {/* Top Greeting Header */}
-      <header className="flex items-center justify-between gap-3 pt-2">
+      <header className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 text-xs font-medium text-[#B83D4C] dark:text-[#FFB3AC] tracking-tight">
             <span>Famivelle · {todayDateLabel}</span>
-            <span aria-hidden="true">·</span>
-            <></>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#302629] dark:text-[#FFF6F1] leading-tight mt-0.5 text-pretty [overflow-wrap:anywhere]">
             {activeMember
@@ -280,7 +280,7 @@ export function TodayView({
                 : strings.greetingAfternoon}
           </h1>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onOpenProfileGate}
@@ -898,6 +898,10 @@ export function TodayView({
                     ? strings.lowStockLabel(lowSupplyCount)
                     : strings.allSuppliesStocked}
                 </span>
+              </button>
+              <button type="button" onClick={onOpenAddMeasurement} className="col-span-2 min-h-12 rounded-2xl border border-[#302629]/10 bg-white dark:bg-[#261E21] dark:border-white/12 px-4 text-sm font-semibold inline-flex items-center gap-3 text-start">
+                <Activity className="h-5 w-5 text-[#B83D4C] dark:text-[#FFB3AC]" aria-hidden="true" />
+                {ext.addVital(strings.healthSubTabs.vitals)}
               </button>
             </div>
           </section>

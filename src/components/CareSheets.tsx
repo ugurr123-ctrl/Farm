@@ -110,6 +110,7 @@ export type ActiveSheetState =
   | { type: 'plan-picker'; limitReached?: boolean };
 
 interface CareSheetsProps {
+  healthPermissionProfile?: string;
   todayIso: string;
   sheet: ActiveSheetState;
   onClose: () => void;
@@ -217,6 +218,7 @@ const LABEL_CLASS =
   'block text-xs font-semibold text-[#302629] dark:text-[#FFF6F1] mb-1.5';
 
 export function CareSheets({
+  healthPermissionProfile,
   todayIso,
   sheet,
   onClose,
@@ -303,6 +305,7 @@ export function CareSheets({
   if (sheet.type === 'settings') {
     return (
       <SettingsSheet
+        healthPermissionProfile={healthPermissionProfile}
         settings={settings}
         memberCount={members.length}
         onClearAllData={onClearAllData}

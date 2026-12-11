@@ -1307,6 +1307,13 @@ export default function App() {
   };
 
   // Unsupported preview-only features are not available in public builds.
+  const openProfilePicker = () => {
+    setSheet(null);
+    setToast(null);
+    setProfileGateOpen(true);
+    window.scrollTo({ top: 0 });
+  };
+
   const unavailable = () => {};
 
   const remainingDosesCount = personalSlots.filter(
@@ -1326,25 +1333,6 @@ export default function App() {
           <p role="note" className="mb-3 rounded-2xl border border-[#D95765]/30 bg-[#FFF1E8] px-4 py-3 text-sm font-semibold text-[#7B303C] dark:bg-[#34282C] dark:text-[#FFB3AC]">
             {sampleLabel(settings.language)}
           </p>
-        )}
-        {!showOnboarding && !showDevicePermissions && !profileGateOpen && workingProfile && activeTab === 'today' && (
-          <section aria-label={isTurkish ? 'Bugünkü profil' : 'Today’s profile'} className="mb-4 space-y-3 rounded-2xl border border-[#D95765]/20 bg-white px-4 py-3 dark:bg-[#261E21]">
-            <div className="flex flex-wrap items-center gap-3">
-              <MemberAvatar member={workingProfile} size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5]">{isTurkish ? 'Bugünkü profil' : 'Today’s profile'}</p>
-                <p className="break-words font-semibold">{workingProfile.name}</p>
-              </div>
-              <button type="button" onClick={() => { setSheet(null); setToast(null); setProfileGateOpen(true); window.scrollTo({ top: 0 }); }} className="min-h-11 rounded-xl bg-[#FFF1E8] px-3 text-sm font-semibold text-[#853543]">{isTurkish ? 'Profil değiştir' : 'Switch profile'}</button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {settings.seniorMode && <button type="button" onClick={() => openMemberScopedSheet({ type: 'add-medication' })} className="min-h-11 rounded-xl bg-[#D95765] px-3 text-sm font-semibold text-white">{isTurkish ? 'İlaç ekle' : 'Add medication'}</button>}
-              <button type="button" onClick={() => openMemberScopedSheet({ type: 'add-vital' })} className="min-h-11 rounded-xl border border-[#D95765]/30 px-3 text-sm font-semibold">{isTurkish ? 'Ölçüm ekle' : 'Add measurement'}</button>
-            </div>
-          </section>
-        )}
-        {!showOnboarding && !showDevicePermissions && !profileGateOpen && workingProfile && activeTab === 'today' && !hasSampleHousehold(appState) && (
-          <AppleHealthCard key={ownId} profileId={ownId} language={settings.language} labels={strings.vitals} />
         )}
         {!showOnboarding && !showDevicePermissions && !profileGateOpen && workingProfile && activeTab === 'family' && (
           <label className="mb-4 flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-[#D95765]/20 bg-white px-4 py-3 text-sm font-semibold dark:bg-[#261E21]">
@@ -1430,6 +1418,9 @@ export default function App() {
                 }
                 onOpenAddMember={openAddMemberWithPlanCheck}
                 onOpenHealthSync={unavailable}
+                onOpenProfileGate={openProfilePicker}
+                onOpenAddMedication={() => openMemberScopedSheet({ type: 'add-medication' })}
+                onOpenAddMeasurement={() => openMemberScopedSheet({ type: 'add-vital' })}
                 onExitSeniorMode={() =>
                   handleUpdateSettings({ ...settings, seniorMode: false })
                 }
@@ -1514,10 +1505,8 @@ export default function App() {
                       setActiveTab('health');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    onOpenProfileGate={() => {
-                      setProfileGateOpen(true);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
+                    onOpenProfileGate={openProfilePicker}
+                    onOpenAddMeasurement={() => openMemberScopedSheet({ type: 'add-vital' })}
                     onOpenPlanSheet={unavailable}
                   />
                 )}
@@ -1702,6 +1691,7 @@ export default function App() {
 
       {/* Interactive Bottom Sheets */}
       <CareSheets
+        healthPermissionProfile={hasSampleHousehold(appState) ? undefined : ownId}
         todayIso={todayIso}
         sheet={sheet && !['health-sync','family-invite','plan-picker','sharing-permissions'].includes(sheet.type) && (sheet.type !== 'snooze-dose' || sheet.slot.date === todayIso) ? sheet : null}
         onClose={() => setSheet(null)}

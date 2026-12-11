@@ -1,3 +1,4 @@
+import { AppleHealthCard } from './AppleHealthCard';
 import { DoseNotificationSettings } from './DoseNotificationSettings';
 import { organizerNote } from '../utils/publicRelease';
 import { getCharacterStrings } from '../utils/characterI18n';
@@ -25,6 +26,7 @@ import { BottomSheet } from './BottomSheet';
 interface SettingsSheetProps {
   settings: AppSettings;
   memberCount: number;
+  healthPermissionProfile?: string;
   onUpdateSettings: (next: AppSettings) => void;
   onOpenPlanSheet: () => void;
   onClearAllData: () => void;
@@ -76,6 +78,7 @@ function ToggleRow({
 export function SettingsSheet({
   settings,
   memberCount,
+  healthPermissionProfile,
   onUpdateSettings,
   onOpenPlanSheet,
   onClearAllData,
@@ -139,6 +142,7 @@ export function SettingsSheet({
         </section>
 
         <DoseNotificationSettings language={settings.language} />
+        {healthPermissionProfile && <AppleHealthCard key={healthPermissionProfile} profileId={healthPermissionProfile} language={settings.language} labels={strings.vitals} setup />}
 
         {/* Accessibility & Appearance */}
         <section aria-labelledby="set-access-heading">

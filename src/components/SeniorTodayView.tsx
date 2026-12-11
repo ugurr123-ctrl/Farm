@@ -1,3 +1,4 @@
+import { getPlanStrings } from '../utils/planI18n';
 import { hasSampleHousehold } from '../utils/publicRelease';
 import {
   Activity,
@@ -41,6 +42,9 @@ interface SeniorTodayViewProps {
   onOpenAddMember: () => void;
   onOpenHealthSync: () => void;
   onExitSeniorMode: () => void;
+  onOpenProfileGate: () => void;
+  onOpenAddMedication: () => void;
+  onOpenAddMeasurement: () => void;
 }
 
 export function SeniorTodayView({
@@ -59,8 +63,12 @@ export function SeniorTodayView({
   onOpenAddMember,
   onOpenHealthSync,
   onExitSeniorMode,
+  onOpenProfileGate,
+  onOpenAddMedication,
+  onOpenAddMeasurement,
 }: SeniorTodayViewProps) {
   const strings = getStrings(settings.language);
+  const profileLabel = getPlanStrings(settings.language).switchProfileBtn;
   const ext = getExtendedStrings(settings.language);
   const charStr = getCharacterStrings(settings.language);
   const cStr = getConnectStrings(settings.language);
@@ -136,14 +144,19 @@ export function SeniorTodayView({
             </h1>
           </div>
 
-          <button
-            type="button"
-            onClick={onExitSeniorMode}
-            className="inline-flex items-center gap-2 min-h-[50px] px-4 rounded-2xl bg-white dark:bg-[#261E21] border-2 border-[#302629]/25 dark:border-white/25 text-sm font-bold text-[#302629] dark:text-[#FFF6F1] shrink-0 active:scale-[0.98] transition-transform"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" />
-            <span>{strings.exitSeniorMode}</span>
-          </button>
+          <div className="flex flex-wrap justify-end gap-2">
+            {activeMember && <button type="button" onClick={onOpenProfileGate} aria-label={profileLabel} title={profileLabel} className="min-h-[50px] min-w-[50px] rounded-2xl border-2 border-[#302629]/25 dark:border-white/25 bg-white dark:bg-[#261E21] grid place-items-center">
+              <MemberAvatar member={activeMember} size="xs" />
+            </button>}
+            <button
+              type="button"
+              onClick={onExitSeniorMode}
+              className="inline-flex items-center gap-2 min-h-[50px] px-4 rounded-2xl bg-white dark:bg-[#261E21] border-2 border-[#302629]/25 dark:border-white/25 text-sm font-bold text-[#302629] dark:text-[#FFF6F1] shrink-0 active:scale-[0.98] transition-transform"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span>{strings.exitSeniorMode}</span>
+            </button>
+          </div>
         </div>
 
         {/* Member Selector — Only shown when there are 2+ members */}
@@ -392,6 +405,10 @@ export function SeniorTodayView({
           )}
 
 
+          <section aria-label={strings.quickActions} className="grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={onOpenAddMedication} className="min-h-[54px] rounded-2xl border-2 border-[#302629]/20 dark:border-white/25 bg-white dark:bg-[#261E21] px-4 text-base font-bold">{strings.addMedication}</button>
+            <button type="button" onClick={onOpenAddMeasurement} className="min-h-[54px] rounded-2xl border-2 border-[#302629]/20 dark:border-white/25 bg-white dark:bg-[#261E21] px-4 text-base font-bold">{ext.addVital(strings.healthSubTabs.vitals)}</button>
+          </section>
           {/* 4. Next Doctor Visit (Only if scheduled) */}
           {nextAppointment && (
             <section aria-label={strings.nextVisit}>
