@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { AppleHealthCard } from './AppleHealthCard';
 import { hasSampleHousehold } from '../utils/publicRelease';
 import {
   Activity,
@@ -444,9 +443,6 @@ export function HealthView({
       {/* SUBTAB 1: VITALS & CHARTS (BP, Glucose, Heart Rate, Weight, Temperature) */}
       {subTab === 'vitals' && (
         <div className="space-y-6">
-          {(selectedMemberId === 'all' || members[0]?.id === selectedMemberId) && !hasSampleHousehold({ members }) && (
-            <AppleHealthCard key={todayIso} language={settings.language} labels={strings.vitals} />
-          )}
           {/* 5 Vital Metric Selector Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {VITAL_ORDER.map((vt) => {

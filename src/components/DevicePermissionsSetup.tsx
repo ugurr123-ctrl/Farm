@@ -15,7 +15,7 @@ const copy = {
   ar: ['أذونات iPhone', 'كلاهما اختياري. يمكنك تفعيل كل إذن على حدة أو المتابعة دون منح أي إذن.', 'المتابعة إلى Famivelle'],
 } satisfies Record<AppLanguage, readonly [string, string, string]>;
 
-export function DevicePermissionsSetup({ language, onContinue }: { language: AppLanguage; onContinue: () => void }) {
+export function DevicePermissionsSetup({ profileId, language, onContinue }: { profileId: string; language: AppLanguage; onContinue: () => void }) {
   const [title, description, next] = copy[language];
   return (
     <section aria-labelledby="device-permissions-title" className="mx-auto max-w-xl space-y-4 py-4">
@@ -27,7 +27,7 @@ export function DevicePermissionsSetup({ language, onContinue }: { language: App
         <p className="mt-2 text-sm text-[#6A5B60] dark:text-[#D2C0C5]">{description}</p>
       </header>
       <DoseNotificationSettings language={language} />
-      <AppleHealthCard language={language} labels={getStrings(language).vitals} setup />
+      <AppleHealthCard profileId={profileId} language={language} labels={getStrings(language).vitals} setup />
       <button type="button" onClick={onContinue} className="min-h-12 w-full rounded-2xl border border-[#A83B4E] px-4 py-3 font-semibold text-[#A83B4E] dark:border-[#FFB3AC] dark:text-[#FFB3AC]">
         {next}
       </button>

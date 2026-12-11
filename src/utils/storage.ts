@@ -28,7 +28,7 @@ import {
 } from '../data/sampleData';
 
 const STORAGE_KEY_V6 = 'famivelle_local_state_v6';
-const STORAGE_KEY_UI_VIEW = 'famivelle_ui_view_v1';
+const STORAGE_KEY_UI_VIEW = 'famivelle_ui_view_v2';
 const LEGACY_KEYS = [
   'famivelle_local_state_v5',
   'famivelle_local_state_v4',
@@ -83,7 +83,7 @@ export function loadUiViewState(validMemberIds: string[]): PersistedUiViewState 
       activeTab,
       selectedMemberId,
       healthSubTab,
-      profileGateOpen: Boolean(parsed.profileGateOpen),
+      profileGateOpen: selectedMemberId === 'all' || Boolean(parsed.profileGateOpen),
     };
   } catch {
     return fallback;

@@ -1,5 +1,5 @@
 import { localProfileSubtitle } from '../utils/publicRelease';
-import { KeyRound, Lock, Plus, Sparkles, Users } from 'lucide-react';
+import { KeyRound, Lock, Plus, Sparkles } from 'lucide-react';
 import {
   AppLanguage,
   AppSettings,
@@ -20,7 +20,6 @@ interface ProfileGateViewProps {
   members: FamilyMember[];
   settings: AppSettings;
   onSelectProfile: (memberId: string) => void;
-  onSelectWholeFamily: () => void;
   onAddProfile: () => void;
   onSelectPlanTier: (tier: PlanTier) => void;
   onOpenPlanSheet: () => void;
@@ -34,7 +33,6 @@ export function ProfileGateView({
   members,
   settings,
   onSelectProfile,
-  onSelectWholeFamily,
   onAddProfile,
   onSelectPlanTier,
   onOpenPlanSheet,
@@ -100,6 +98,7 @@ export function ProfileGateView({
               key={member.id}
               type="button"
               onClick={() => onSelectProfile(member.id)}
+              aria-label={member.name}
               className="group w-32 sm:w-36 flex flex-col items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D95765] rounded-3xl"
             >
               <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-[28px] bg-white dark:bg-[#261E21] border-2 border-transparent group-hover:border-[#D95765] shadow-[0_8px_28px_rgba(48,38,41,0.06)] flex items-center justify-center transition-all group-hover:-translate-y-1">
@@ -117,27 +116,6 @@ export function ProfileGateView({
               </div>
             </button>
           ))}
-
-          {/* Whole Family Tile (when 2+ profiles exist) */}
-          {members.length > 1 && (
-            <button
-              type="button"
-              onClick={onSelectWholeFamily}
-              className="group w-32 sm:w-36 flex flex-col items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D95765] rounded-3xl"
-            >
-              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-[28px] bg-[#FFF1E8] dark:bg-[#34282C] border-2 border-transparent group-hover:border-[#D95765] shadow-[0_8px_28px_rgba(48,38,41,0.05)] flex items-center justify-center text-[#D95765] dark:text-[#FFB3AC] transition-all group-hover:-translate-y-1">
-                <Users className="w-11 h-11" strokeWidth={1.9} />
-              </div>
-              <div className="space-y-0.5 w-full">
-                <p className="font-display text-base sm:text-lg font-semibold text-[#302629] dark:text-[#FFF6F1] truncate group-hover:text-[#D95765] dark:group-hover:text-[#FFB3AC] transition-colors">
-                  {pStr.wholeFamilyTile}
-                </p>
-                <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5] truncate">
-                  {pStr.wholeFamilySub}
-                </p>
-              </div>
-            </button>
-          )}
 
           {/* Add Profile or Upgrade Plan Tile */}
           <button

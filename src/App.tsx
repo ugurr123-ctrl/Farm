@@ -1,5 +1,10 @@
+import { updateDoseStock } from './utils/doseStock';
+import { AppleHealthCard } from './components/AppleHealthCard';
+import { BottomSheet } from './components/BottomSheet';
+import { MemberAvatar } from './components/MemberAvatar';
+import { forProfile, profileTarget, visibleMeasurements } from './utils/profileScope';
 import { isIOSNotifications, setDoseNotificationsEnabled, useDoseNotifications } from './utils/doseNotifications';
-import { setAppleHealthEnabled } from './utils/appleHealth';
+import { getAppleHealthProfile, setAppleHealthEnabled } from './utils/appleHealth';
 import { DevicePermissionsSetup } from './components/DevicePermissionsSetup';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -63,7 +68,7 @@ import { SeniorTodayView } from './components/SeniorTodayView';
 import { ProfileGateView } from './components/ProfileGateView';
 import { OnboardingResult, OnboardingView } from './components/OnboardingView';
 import { FamilyView } from './components/FamilyView';
-import { HealthView } from './components/HealthView';
+import { FamilyHealthBoard } from './components/FamilyHealthBoard';
 import { CalendarView } from './components/CalendarView';
 import { ActiveSheetState, CareSheets } from './components/CareSheets';
 
@@ -114,6 +119,8 @@ export default function App() {
     initialUiView.profileGateOpen
   );
   const [permissionsIntroSeen, setPermissionsIntroSeen] = useState(() => localStorage.getItem(permissionIntroKey) === '1');
+  const [familyViewProfile, setFamilyViewProfile] = useState('all');
+  const [pendingProfileAction, setPendingProfileAction] = useState<NonNullable<ActiveSheetState> | null>(null);
   const [sheet, setSheet] = useState<ActiveSheetState>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -218,18 +225,39 @@ export default function App() {
     [caregiverActor]
   );
 
-  // Guard member-dependent sheets when no family members exist yet
-  const openMemberScopedSheet = useCallback(
-    (next: ActiveSheetState) => {
-      if (members.length === 0) {
-        setSheet({ type: 'add-member' });
-        showToast(charStr.addMemberFirstToast);
-        return;
-      }
-      setSheet(next);
-    },
-    [members.length, showToast, charStr.addMemberFirstToast]
+  const isTurkish = settings.language === 'tr';
+  const workingProfile = members.find(member => member.id === selectedMemberId) ?? (members.length === 1 ? members[0] : undefined);
+  const ownId = workingProfile?.id ?? '';
+  const personalMembers = workingProfile ? [workingProfile] : [];
+  const personal = <T extends { memberId: string },>(records: T[]) => records.filter(record => record.memberId === ownId);
+  const personalSlots = todayDoseSlots.filter(slot => slot.medication.memberId === ownId);
+  const personalTasks = careTasks.filter(task => task.forMemberId === ownId);
+  const sharedVitals = useMemo(() => visibleMeasurements(vitalRecords, members), [vitalRecords, members]);
+  const workingVitals = useMemo(
+    () => visibleMeasurements(vitalRecords, members, workingProfile?.id),
+    [vitalRecords, members, workingProfile?.id],
   );
+  const openMemberScopedSheet = useCallback((next: ActiveSheetState) => {
+    if (!next) return;
+    if (!members.length) {
+      setSheet({ type: 'add-member' });
+      showToast(charStr.addMemberFirstToast);
+      return;
+    }
+    const target = profileTarget(next, selectedMemberId, members);
+    if (!target) {
+      setPendingProfileAction(next);
+      return;
+    }
+    setSheet(forProfile(next, target));
+  }, [members, selectedMemberId, showToast, charStr.addMemberFirstToast]);
+
+  const setDemoMeasurementSharing = (enabled: boolean) => {
+    if (!workingProfile) return;
+    setAppState(prev => ({ ...prev, members: prev.members.map(member =>
+      member.id === workingProfile.id ? { ...member, sharesVitals: enabled } : member
+    ) }));
+  };
 
   const handleUpdateSettings = (nextSettings: AppSettings) => {
     setAppState((prev) => ({
@@ -260,10 +288,7 @@ export default function App() {
                 m.id === target.medId
                   ? {
                       ...m,
-                      remainingUnits: Math.min(
-                        m.totalUnits,
-                        m.remainingUnits + target.stockDeducted
-                      ),
+                      remainingUnits: updateDoseStock(m.remainingUnits, m.totalUnits, target.stockDeducted, 0).remaining,
                     }
                   : m
               )
@@ -309,11 +334,11 @@ export default function App() {
             r.scheduledTime === slot.scheduledTime24
         );
         const currentMed = prev.medications.find((m) => m.id === med.id);
-        const stockPerDose = currentMed?.dosePerIntake ?? med.dosePerIntake ?? 1;
-
-        const prevDeducted = existingRecord?.stockDeducted ?? 0;
-        const nextDeducted = status === 'taken' ? stockPerDose : 0;
-        const stockNetDelta = prevDeducted - nextDeducted;
+        if (!currentMed || currentMed.memberId !== med.memberId ||
+            !currentMed.times.includes(slot.scheduledTime24) || currentMed.scheduleType === 'as_needed') return prev;
+        if (existingRecord?.status === 'taken' && status === 'taken') return prev;
+        const nextStock = updateDoseStock(currentMed.remainingUnits, currentMed.totalUnits, existingRecord?.stockDeducted ?? 0,
+          status === 'taken' ? currentMed.dosePerIntake : 0);
 
         const nextRecord: MedicationRecord = {
           id: recordId,
@@ -329,27 +354,15 @@ export default function App() {
           snoozedUntil: options?.snoozedUntil,
           snoozedUntilIso: options?.snoozedUntilIso,
           note: options?.note,
-          stockDeducted: nextDeducted,
+          stockDeducted: nextStock.deducted,
         };
 
         const cleanedHistory = existingRecord
           ? prev.medicationHistory.filter((r) => r.id !== existingRecord.id)
           : prev.medicationHistory;
 
-        const nextMeds =
-          stockNetDelta !== 0
-            ? prev.medications.map((m) =>
-                m.id === med.id
-                  ? {
-                      ...m,
-                      remainingUnits: Math.max(
-                        0,
-                        Math.min(m.totalUnits, m.remainingUnits + stockNetDelta)
-                      ),
-                    }
-                  : m
-              )
-            : prev.medications;
+        const nextMeds = nextStock.remaining === currentMed.remainingUnits ? prev.medications :
+          prev.medications.map(m => m.id === med.id ? { ...m, remainingUnits: nextStock.remaining } : m);
 
         const actor = getActorName(med.memberId, prev.members);
         const verb =
@@ -428,12 +441,16 @@ export default function App() {
 
   const handleLogPrnDose = useCallback(
     (med: Medication) => {
-      const recordId = `rec-prn-${Date.now()}`;
+      const clock = new Date();
+      const recordId = `rec-prn-${clock.getTime()}-${Math.random().toString(36).slice(2, 6)}`;
       const nowLabel = formatNowTimeLabel();
 
       setAppState((prev) => {
         const currentMed = prev.medications.find((m) => m.id === med.id);
-        const deduct = currentMed?.dosePerIntake ?? 1;
+        if (!currentMed || currentMed.memberId !== med.memberId || currentMed.scheduleType !== 'as_needed') return prev;
+        if (prev.medicationHistory.some(record => record.medId === med.id && record.scheduledTime === 'PRN' &&
+            record.status === 'taken' && Math.abs(clock.getTime() - Date.parse(record.recordedAtIso)) < 1000)) return prev;
+        const nextStock = updateDoseStock(currentMed.remainingUnits, currentMed.totalUnits, 0, currentMed.dosePerIntake);
         const record: MedicationRecord = {
           id: recordId,
           medId: med.id,
@@ -444,8 +461,8 @@ export default function App() {
           scheduledTime: 'PRN',
           status: 'taken',
           recordedAtLabel: nowLabel,
-          recordedAtIso: new Date().toISOString(),
-          stockDeducted: deduct,
+          recordedAtIso: clock.toISOString(),
+          stockDeducted: nextStock.deducted,
         };
         const actor = getActorName(med.memberId, prev.members);
         const act = makeActivity(
@@ -458,7 +475,7 @@ export default function App() {
           ...prev,
           medications: prev.medications.map((m) =>
             m.id === med.id
-              ? { ...m, remainingUnits: Math.max(0, m.remainingUnits - deduct) }
+              ? { ...m, remainingUnits: nextStock.remaining }
               : m
           ),
           medicationHistory: [record, ...prev.medicationHistory],
@@ -511,16 +528,6 @@ export default function App() {
         ...prev,
         medications: prev.medications.map((m) =>
           m.id === medId ? { ...updatedData, id: medId } : m
-        ),
-        medicationHistory: prev.medicationHistory.map((r) =>
-          r.medId === medId
-            ? {
-                ...r,
-                medicationName: updatedData.name,
-                dosage: updatedData.dosage,
-                memberId: updatedData.memberId,
-              }
-            : r
         ),
         familyActivity: [act, ...prev.familyActivity],
       };
@@ -627,7 +634,7 @@ export default function App() {
       return {
         ...prev,
         members: prev.members.map((m) =>
-          m.id === memberId ? { ...updatedMember, id: memberId } : m
+          m.id === memberId ? { ...updatedMember, id: memberId, sharesVitals: m.sharesVitals } : m
         ),
         familyActivity: [act, ...prev.familyActivity],
       };
@@ -642,10 +649,13 @@ export default function App() {
       ...prev,
       members: prev.members.filter((m) => m.id !== memberId),
       medications: prev.medications.filter((m) => m.memberId !== memberId),
+      medicationHistory: prev.medicationHistory.filter((r) => r.memberId !== memberId),
       wellnessCheckIns: prev.wellnessCheckIns.filter(
         (c) => c.memberId !== memberId
       ),
-      careTasks: prev.careTasks.filter((t) => t.forMemberId !== memberId),
+      careTasks: prev.careTasks.filter((t) => t.forMemberId !== memberId).map(t =>
+        t.assignedToId === memberId ? { ...t, assignedToId: t.forMemberId } : t),
+      familyActivity: prev.familyActivity.filter((entry) => entry.memberId !== memberId),
       reminders: prev.reminders.filter((r) => r.memberId !== memberId),
       appointments: prev.appointments.filter((a) => a.memberId !== memberId),
       vitalRecords: prev.vitalRecords.filter((v) => v.memberId !== memberId),
@@ -658,7 +668,12 @@ export default function App() {
       ),
       careNotes: prev.careNotes.filter((n) => n.memberId !== memberId),
     }));
-    if (selectedMemberId === memberId) setSelectedMemberId('all');
+    if (getAppleHealthProfile() === memberId) setAppleHealthEnabled(false);
+    if (selectedMemberId === memberId) {
+      setSelectedMemberId('all');
+      setProfileGateOpen(true);
+      setActiveTab('today');
+    }
     showToast(ext.toastDeleted(removed.name));
   };
 
@@ -1151,7 +1166,7 @@ export default function App() {
     setDoseNotificationsEnabled(false);
     setAppState(sanitizePublicState(getSampleFamivelleState(settings)));
     setSelectedMemberId('all');
-    setProfileGateOpen(false);
+    setProfileGateOpen(true);
     setActiveTab('today');
     showToast(ext.toastRestoredSample);
   };
@@ -1208,7 +1223,7 @@ export default function App() {
           emergencyPhone: '',
           careNote: '',
           connectionStatus: prev.members.length === 0 ? 'owner' : 'connected',
-          sharesVitals: true,
+          sharesVitals: false,
           preferSeniorMode: result.preferSeniorMode,
         };
         nextMembers = [...prev.members, created];
@@ -1256,7 +1271,7 @@ export default function App() {
     });
 
     setSelectedMemberId(targetMemberId);
-    setProfileGateOpen(false);
+    setProfileGateOpen(true);
     setActiveTab('today');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     showToast(oStr.welcomeToast(result.name));
@@ -1294,7 +1309,7 @@ export default function App() {
   // Unsupported preview-only features are not available in public builds.
   const unavailable = () => {};
 
-  const remainingDosesCount = todayDoseSlots.filter(
+  const remainingDosesCount = personalSlots.filter(
     (s) => s.status === 'pending' || s.status === 'snoozed'
   ).length;
 
@@ -1312,6 +1327,31 @@ export default function App() {
             {sampleLabel(settings.language)}
           </p>
         )}
+        {!showOnboarding && !showDevicePermissions && !profileGateOpen && workingProfile && activeTab === 'today' && (
+          <section aria-label={isTurkish ? 'Bugünkü profil' : 'Today’s profile'} className="mb-4 space-y-3 rounded-2xl border border-[#D95765]/20 bg-white px-4 py-3 dark:bg-[#261E21]">
+            <div className="flex flex-wrap items-center gap-3">
+              <MemberAvatar member={workingProfile} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-[#6A5B60] dark:text-[#D2C0C5]">{isTurkish ? 'Bugünkü profil' : 'Today’s profile'}</p>
+                <p className="break-words font-semibold">{workingProfile.name}</p>
+              </div>
+              <button type="button" onClick={() => { setSheet(null); setToast(null); setProfileGateOpen(true); window.scrollTo({ top: 0 }); }} className="min-h-11 rounded-xl bg-[#FFF1E8] px-3 text-sm font-semibold text-[#853543]">{isTurkish ? 'Profil değiştir' : 'Switch profile'}</button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {settings.seniorMode && <button type="button" onClick={() => openMemberScopedSheet({ type: 'add-medication' })} className="min-h-11 rounded-xl bg-[#D95765] px-3 text-sm font-semibold text-white">{isTurkish ? 'İlaç ekle' : 'Add medication'}</button>}
+              <button type="button" onClick={() => openMemberScopedSheet({ type: 'add-vital' })} className="min-h-11 rounded-xl border border-[#D95765]/30 px-3 text-sm font-semibold">{isTurkish ? 'Ölçüm ekle' : 'Add measurement'}</button>
+            </div>
+          </section>
+        )}
+        {!showOnboarding && !showDevicePermissions && !profileGateOpen && workingProfile && activeTab === 'today' && !hasSampleHousehold(appState) && (
+          <AppleHealthCard key={ownId} profileId={ownId} language={settings.language} labels={strings.vitals} />
+        )}
+        {!showOnboarding && !showDevicePermissions && !profileGateOpen && workingProfile && activeTab === 'family' && (
+          <label className="mb-4 flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-[#D95765]/20 bg-white px-4 py-3 text-sm font-semibold dark:bg-[#261E21]">
+            <span>{workingProfile.name} · {isTurkish ? 'Ölçümlerimi aileyle paylaş' : 'Share my measurements with family'}</span>
+            <input type="checkbox" className="h-5 w-5 accent-[#D95765]" checked={workingProfile.sharesVitals === true} onChange={event => setDemoMeasurementSharing(event.target.checked)} />
+          </label>
+        )}
         <AnimatePresence mode="wait">
           <motion.div
             key={
@@ -1321,7 +1361,7 @@ export default function App() {
                   ? 'device-permissions'
                   : profileGateOpen
                   ? 'profiles'
-                  : settings.seniorMode
+                  : settings.seniorMode && activeTab === 'today'
                     ? 'senior'
                     : activeTab
             }
@@ -1343,29 +1383,22 @@ export default function App() {
                 onLoadSampleData={handleLoadSampleData}
               />
             ) : showDevicePermissions ? (
-              <DevicePermissionsSetup language={settings.language} onContinue={finishPermissionsIntro} />
+              <DevicePermissionsSetup profileId={selectedMemberId} language={settings.language} onContinue={finishPermissionsIntro} />
             ) : profileGateOpen ? (
               <ProfileGateView
                 members={members}
                 settings={settings}
                 onSelectProfile={(memberId) => {
                   const chosen = members.find((m) => m.id === memberId);
+                  if (!chosen) return;
+                  setSheet(null);
+                  setToast(null);
                   setSelectedMemberId(memberId);
                   setProfileGateOpen(false);
                   setActiveTab('today');
                   handleUpdateSettings({
                     ...settings,
                     seniorMode: Boolean(chosen?.preferSeniorMode),
-                  });
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                onSelectWholeFamily={() => {
-                  setSelectedMemberId('all');
-                  setProfileGateOpen(false);
-                  setActiveTab('today');
-                  handleUpdateSettings({
-                    ...settings,
-                    seniorMode: false,
                   });
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
@@ -1379,16 +1412,16 @@ export default function App() {
                 onLoadSampleData={handleLoadSampleData}
                 onReplayIntro={handleReplayIntro}
               />
-            ) : settings.seniorMode ? (
+            ) : settings.seniorMode && activeTab === 'today' ? (
               <SeniorTodayView
                 todayIso={todayIso}
-                members={members}
+                members={personalMembers}
                 settings={settings}
-                selectedMemberId={selectedMemberId}
-                onSelectMember={setSelectedMemberId}
-                doseSlots={todayDoseSlots}
-                appointments={appointments}
-                vitalRecords={vitalRecords}
+                selectedMemberId={ownId}
+                onSelectMember={unavailable}
+                doseSlots={personalSlots}
+                appointments={personal(appointments)}
+                vitalRecords={personal(vitalRecords)}
                 onMarkDoseTaken={handleTodayDoseTaken}
                 onOpenSnoozeSlot={handleOpenSnooze}
                 onUndoRecord={handleUndoRecord}
@@ -1406,18 +1439,18 @@ export default function App() {
                 {activeTab === 'today' && (
                   <TodayView
                     todayIso={todayIso}
-                    members={members}
+                    members={personalMembers}
                     settings={settings}
                     familyCircle={familyCircle}
-                    medications={medications}
-                    doseSlots={todayDoseSlots}
-                    medicationHistory={medicationHistory}
-                    wellnessCheckIns={wellnessCheckIns}
-                    careTasks={careTasks}
-                    appointments={appointments}
-                    vitalRecords={vitalRecords}
-                    selectedMemberId={selectedMemberId}
-                    onSelectMember={setSelectedMemberId}
+                    medications={personal(medications)}
+                    doseSlots={personalSlots}
+                    medicationHistory={personal(medicationHistory)}
+                    wellnessCheckIns={personal(wellnessCheckIns)}
+                    careTasks={personalTasks}
+                    appointments={personal(appointments)}
+                    vitalRecords={personal(vitalRecords)}
+                    selectedMemberId={ownId}
+                    onSelectMember={unavailable}
                     onMarkDoseTaken={handleTodayDoseTaken}
                     onMarkDoseSkipped={handleTodayDoseSkipped}
                     onOpenSnoozeSlot={handleOpenSnooze}
@@ -1439,19 +1472,19 @@ export default function App() {
                     onOpenAddMedication={() =>
                       openMemberScopedSheet({
                         type: 'add-medication',
-                        defaultMemberId: selectedMemberId,
+                        defaultMemberId: ownId,
                       })
                     }
                     onOpenAddAppointment={() =>
                       openMemberScopedSheet({
                         type: 'add-appointment',
-                        defaultMemberId: selectedMemberId,
+                        defaultMemberId: ownId,
                       })
                     }
                     onOpenAddSymptom={() =>
                       openMemberScopedSheet({
                         type: 'add-symptom',
-                        defaultMemberId: selectedMemberId,
+                        defaultMemberId: ownId,
                       })
                     }
                     onOpenRefillSheet={() => setSheet({ type: 'refills' })}
@@ -1477,8 +1510,7 @@ export default function App() {
                       setActiveTab('family');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    onJumpToHealth={(memberId) => {
-                      if (memberId) setSelectedMemberId(memberId);
+                    onJumpToHealth={() => {
                       setActiveTab('health');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
@@ -1496,15 +1528,17 @@ export default function App() {
                     members={members}
                     familyCircle={familyCircle}
                     settings={settings}
-                    selectedMemberId={selectedMemberId}
-                    onSelectMember={setSelectedMemberId}
+                    selectedMemberId={familyViewProfile}
+                    onSelectMember={setFamilyViewProfile}
                     medications={medications}
                     doseSlots={todayDoseSlots}
                     appointments={appointments}
                     wellnessCheckIns={wellnessCheckIns}
                     careTasks={careTasks}
-                    familyActivity={familyActivity}
-                    vitalRecords={vitalRecords}
+                    familyActivity={familyActivity.filter(item => item.category !== 'health' || members.some(member =>
+                      member.id === item.memberId && (member.sharesVitals === true || member.id === workingProfile?.id)
+                    ))}
+                    vitalRecords={familyViewProfile === ownId ? workingVitals : sharedVitals}
                     onInspectMember={(member) =>
                       setSheet({ type: 'member-detail', memberId: member.id })
                     }
@@ -1542,109 +1576,24 @@ export default function App() {
                 )}
 
                 {activeTab === 'health' && (
-                  <HealthView
-                    members={members}
-                    settings={settings}
-                    activeSubTab={healthSubTab}
-                    onChangeSubTab={setHealthSubTab}
-                    selectedMemberId={selectedMemberId}
-                    onSelectMember={setSelectedMemberId}
-                    medications={medications}
-                    doseSlots={todayDoseSlots}
-                    medicationHistory={medicationHistory}
-                    vitalRecords={vitalRecords}
-                    symptoms={symptoms}
-                    allergies={allergies}
-                    vaccinations={vaccinations}
-                    healthHistory={healthHistory}
-                    medicalDocuments={medicalDocuments}
-                    onAdjustStock={handleAdjustStock}
-                    onRefillMedication={handleRefillMedication}
-                    onUndoRecord={handleUndoRecord}
-                    onInspectMedication={(med) =>
-                      setSheet({ type: 'medication-detail', medId: med.id })
-                    }
-                    onEditMedication={(med) =>
-                      setSheet({ type: 'edit-medication', medId: med.id })
-                    }
-                    onOpenAddMedication={() =>
-                      openMemberScopedSheet({
-                        type: 'add-medication',
-                        defaultMemberId: selectedMemberId,
-                      })
-                    }
-                    onOpenAddVital={(defaultType) =>
-                      openMemberScopedSheet({
-                        type: 'add-vital',
-                        defaultMemberId: selectedMemberId,
-                        defaultType,
-                      })
-                    }
-                    onOpenEditVital={(rec) =>
-                      setSheet({ type: 'edit-vital', vitalId: rec.id })
-                    }
-                    onOpenAddSymptom={() =>
-                      openMemberScopedSheet({
-                        type: 'add-symptom',
-                        defaultMemberId: selectedMemberId,
-                      })
-                    }
-                    onOpenEditSymptom={(sym) =>
-                      setSheet({ type: 'edit-symptom', symptomId: sym.id })
-                    }
-                    onToggleSymptomStatus={handleToggleSymptomStatus}
-                    onOpenAddAllergy={() =>
-                      openMemberScopedSheet({
-                        type: 'add-allergy',
-                        defaultMemberId: selectedMemberId,
-                      })
-                    }
-                    onOpenEditAllergy={(alg) =>
-                      setSheet({ type: 'edit-allergy', allergyId: alg.id })
-                    }
-                    onOpenAddVaccination={() =>
-                      openMemberScopedSheet({
-                        type: 'add-vaccination',
-                        defaultMemberId: selectedMemberId,
-                      })
-                    }
-                    onOpenEditVaccination={(vac) =>
-                      setSheet({ type: 'edit-vaccination', vaccinationId: vac.id })
-                    }
-                    onOpenAddHealthHistory={() =>
-                      openMemberScopedSheet({
-                        type: 'add-health-history',
-                        defaultMemberId: selectedMemberId,
-                      })
-                    }
-                    onOpenEditHealthHistory={(item) =>
-                      setSheet({ type: 'edit-health-history', historyId: item.id })
-                    }
-                    onOpenAddDocument={() =>
-                      openMemberScopedSheet({
-                        type: 'add-document',
-                        defaultMemberId: selectedMemberId,
-                      })
-                    }
-                    onOpenEditDocument={(doc) =>
-                      setSheet({ type: 'edit-document', documentId: doc.id })
-                    }
-                    onOpenHealthSync={unavailable}
-                  />
+                  <>
+                    <FamilyHealthBoard members={members} slots={todayDoseSlots} history={medicationHistory} readings={workingVitals} ownId={ownId} date={todayIso} language={settings.language} />
+                    {!hasSampleHousehold(appState) && <AppleHealthCard key={ownId} profileId={ownId} readOnly language={settings.language} labels={strings.vitals} />}
+                  </>
                 )}
 
                 {activeTab === 'calendar' && (
                   <CalendarView
                     todayIso={todayIso}
-                    members={members}
+                    members={personalMembers}
                     settings={settings}
-                    selectedMemberId={selectedMemberId}
-                    onSelectMember={setSelectedMemberId}
-                    medications={medications}
-                    medicationHistory={medicationHistory}
-                    appointments={appointments}
-                    careTasks={careTasks}
-                    reminders={reminders}
+                    selectedMemberId={ownId}
+                    onSelectMember={unavailable}
+                    medications={personal(medications)}
+                    medicationHistory={personal(medicationHistory)}
+                    appointments={personal(appointments)}
+                    careTasks={personalTasks}
+                    reminders={personal(reminders)}
                     onInspectAppointment={(apt) =>
                       setSheet({ type: 'appointment-detail', aptId: apt.id })
                     }
@@ -1727,6 +1676,30 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      <BottomSheet
+        open={pendingProfileAction !== null}
+        onClose={() => setPendingProfileAction(null)}
+        title={isTurkish ? 'Kimin için ekliyorsun?' : 'Who is this for?'}
+        subtitle={isTurkish ? 'Kaydın ekleneceği aile üyesini seç.' : 'Choose the profile that will own this record.'}
+      >
+        <div className="grid gap-2">
+          {members.map(member => (
+            <button type="button" key={member.id} aria-label={member.name}
+              className="flex min-h-12 items-center gap-3 rounded-2xl border border-[#D95765]/20 bg-white px-3 py-2 text-left font-semibold hover:border-[#D95765] dark:bg-[#261E21]"
+              onClick={() => {
+                if (!pendingProfileAction) return;
+                setSelectedMemberId(member.id);
+                setPendingProfileAction(null);
+                setSheet(forProfile(pendingProfileAction, member.id));
+              }}
+            >
+              <MemberAvatar member={member} size="xs" />
+              {member.name}
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
+
       {/* Interactive Bottom Sheets */}
       <CareSheets
         todayIso={todayIso}
@@ -1737,9 +1710,9 @@ export default function App() {
         onUpdateSettings={handleUpdateSettings}
         familyCircle={familyCircle}
         members={members}
-        medications={medications}
-        doseSlots={todayDoseSlots}
-        medicationHistory={medicationHistory}
+        medications={activeTab === 'today' ? personal(medications) : medications}
+        doseSlots={activeTab === 'today' ? personalSlots : todayDoseSlots}
+        medicationHistory={activeTab === 'today' ? personal(medicationHistory) : medicationHistory}
         wellnessCheckIns={wellnessCheckIns}
         appointments={appointments}
         reminders={reminders}
@@ -1803,10 +1776,12 @@ export default function App() {
       />
 
       {/* Four-Tab Bottom Navigation Bar — Hidden in Onboarding, simple Senior Mode & Profile Picker */}
-      {!settings.seniorMode && !profileGateOpen && !showOnboarding && !showDevicePermissions && (
+      {!profileGateOpen && !showOnboarding && !showDevicePermissions && (
         <BottomNav
           activeTab={activeTab}
           onSelectTab={(tab) => {
+            setSheet(null);
+            setToast(null);
             setActiveTab(tab);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}

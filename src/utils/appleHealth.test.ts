@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isNativeAppleHealth, validateAppleHealthReadings, setAppleHealthEnabled, isAppleHealthEnabled } from './appleHealth';
+import { isNativeAppleHealth, validateAppleHealthReadings, setAppleHealthEnabled, isAppleHealthEnabled, APPLE_HEALTH_OPT_IN } from './appleHealth';
 
 const date = '2026-12-10T09:41:00Z';
 
@@ -27,22 +27,33 @@ test('valid paired blood pressure and dated heart rate are preserved', () => {
   assert.deepEqual(validateAppleHealthReadings(readings), readings);
 });
 
-test('opt-in starts off, is reversible and persists only a preference', () => {
+const preferences = () => {
   const data = new Map<string, string>();
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+  const storage = {
     getItem: (key: string) => data.get(key) ?? null,
-    setItem: (key: string, value: string) => data.set(key, value),
-    removeItem: (key: string) => data.delete(key),
-  } });
-  try {
-    assert.equal(isAppleHealthEnabled(), false);
-    setAppleHealthEnabled(true);
-    assert.equal(isAppleHealthEnabled(), true);
-    assert.deepEqual([...data.values()], ['1']);
-    setAppleHealthEnabled(false);
-    assert.equal(isAppleHealthEnabled(), false);
-    assert.equal(data.size, 0);
-  } finally {
-    Reflect.deleteProperty(globalThis, 'localStorage');
-  }
+    setItem: (key: string, value: string) => { data.set(key, value); },
+    removeItem: (key: string) => { data.delete(key); },
+  };
+  return { storage, data };
+};
+
+test('legacy device opt-in cannot expose readings for any profile', () => {
+  const { storage } = preferences();
+  storage.setItem(APPLE_HEALTH_OPT_IN, '1');
+  assert.equal(isAppleHealthEnabled('claire', storage), false);
+  assert.equal(isAppleHealthEnabled('maya', storage), false);
+});
+
+test('only the explicitly bound profile can see readings or change the linkage', () => {
+  const { storage, data } = preferences();
+  assert.equal(setAppleHealthEnabled(true, 'all', storage), false);
+  assert.equal(setAppleHealthEnabled(true, 'claire', storage), true);
+  assert.equal(isAppleHealthEnabled('claire', storage), true);
+  assert.equal(isAppleHealthEnabled('maya', storage), false);
+  assert.equal(setAppleHealthEnabled(true, 'maya', storage), false);
+  assert.equal(setAppleHealthEnabled(false, 'maya', storage), false);
+  assert.deepEqual([...data.values()], ['claire']); // No readings are persisted.
+  assert.equal(setAppleHealthEnabled(false, 'claire', storage), true);
+  assert.equal(isAppleHealthEnabled('claire', storage), false);
+  assert.equal(data.size, 0);
 });

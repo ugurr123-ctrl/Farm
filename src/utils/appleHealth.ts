@@ -14,11 +14,31 @@ interface AppleHealthBridge {
 
 export const appleHealth = registerPlugin<AppleHealthBridge>('FamivelleHealth');
 export const isNativeAppleHealth = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
-export const isAppleHealthEnabled = () => localStorage.getItem(APPLE_HEALTH_OPT_IN) === '1';
-export const setAppleHealthEnabled = (enabled: boolean) => {
-  if (enabled) localStorage.setItem(APPLE_HEALTH_OPT_IN, '1');
-  else localStorage.removeItem(APPLE_HEALTH_OPT_IN);
-};
+const APPLE_HEALTH_PROFILE = 'famivelle:apple-health:profile:v2';
+type PreferenceStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+// A legacy device-only opt-in cannot select an owner profile.
+export function getAppleHealthProfile(storage: PreferenceStore = localStorage): string | null {
+  try { return storage.getItem(APPLE_HEALTH_PROFILE) || null; } catch { return null; }
+}
+export const isAppleHealthEnabled = (profileId: string, storage: PreferenceStore = localStorage) =>
+  !!profileId && profileId !== 'all' && getAppleHealthProfile(storage) === profileId;
+export function setAppleHealthEnabled(enabled: boolean, profileId?: string, storage: PreferenceStore = localStorage): boolean {
+  try {
+    if (enabled) {
+      if (!profileId || profileId === 'all') return false;
+      const owner = getAppleHealthProfile(storage);
+      if (owner && owner !== profileId) return false;
+      storage.setItem(APPLE_HEALTH_PROFILE, profileId);
+      return true;
+    }
+    const owner = getAppleHealthProfile(storage);
+    if (profileId && owner !== profileId) return false;
+    storage.removeItem(APPLE_HEALTH_PROFILE);
+    storage.removeItem(APPLE_HEALTH_OPT_IN);
+    return true;
+  } catch { return false; }
+}
 
 // Render only valid values from the native bridge; missing readings never become zero.
 export function validateAppleHealthReadings(readings: Readings): Readings {

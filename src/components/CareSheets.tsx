@@ -365,7 +365,7 @@ export function CareSheets({
     return (
       <MedicationFormSheet
         language={settings.language}
-        members={members}
+        members={sheet.defaultMemberId ? members.filter(member => member.id === sheet.defaultMemberId) : members}
         defaultMemberId={sheet.defaultMemberId}
         onClose={onClose}
         onSubmit={(med) => {
@@ -382,7 +382,7 @@ export function CareSheets({
     return (
       <MedicationFormSheet
         language={settings.language}
-        members={members}
+        members={members.filter(member => member.id === existing.memberId)}
         existingMedication={existing}
         onClose={onClose}
         onSubmit={(med) => {
@@ -485,7 +485,7 @@ export function CareSheets({
       <WellnessCheckInSheet
         key={todayIso}
         language={settings.language}
-        members={members}
+        members={sheet.memberId ? members.filter(member => member.id === sheet.memberId) : members}
         defaultMemberId={sheet.memberId}
         existingCheckIns={todayCheckIns}
         onClose={onClose}
@@ -524,7 +524,7 @@ export function CareSheets({
       <AddAppointmentSheet
         todayIso={todayIso}
         language={settings.language}
-        members={members}
+        members={sheet.defaultMemberId ? members.filter(member => member.id === sheet.defaultMemberId) : members}
         defaultDate={sheet.defaultDate}
         defaultMemberId={sheet.defaultMemberId}
         onClose={onClose}
@@ -540,7 +540,7 @@ export function CareSheets({
     return (
       <ReminderFormSheet
         language={settings.language}
-        members={members}
+        members={sheet.defaultMemberId ? members.filter(member => member.id === sheet.defaultMemberId) : members}
         defaultDate={sheet.defaultDate}
         defaultMemberId={sheet.defaultMemberId}
         onClose={onClose}
@@ -555,7 +555,7 @@ export function CareSheets({
     return (
       <ReminderFormSheet
         language={settings.language}
-        members={members}
+        members={members.filter(member => member.id === existing.memberId)}
         existingReminder={existing}
         onClose={onClose}
         onSubmit={(rem) => onUpdateReminder(existing.id, rem)}
@@ -567,7 +567,7 @@ export function CareSheets({
   if (sheet.type === 'add-vital') {
     return (
       <VitalRecordFormSheet
-        members={members}
+        members={sheet.defaultMemberId ? members.filter(member => member.id === sheet.defaultMemberId) : members}
         settings={settings}
         defaultMemberId={sheet.defaultMemberId}
         defaultType={sheet.defaultType}
@@ -582,7 +582,7 @@ export function CareSheets({
     if (!existing) return null;
     return (
       <VitalRecordFormSheet
-        members={members}
+        members={members.filter(member => member.id === existing.memberId)}
         settings={settings}
         existingRecord={existing}
         onClose={onClose}
@@ -596,7 +596,7 @@ export function CareSheets({
     return (
       <SymptomFormSheet
         language={settings.language}
-        members={members}
+        members={sheet.defaultMemberId ? members.filter(member => member.id === sheet.defaultMemberId) : members}
         defaultMemberId={sheet.defaultMemberId}
         onClose={onClose}
         onSubmit={onAddSymptom}
@@ -610,7 +610,7 @@ export function CareSheets({
     return (
       <SymptomFormSheet
         language={settings.language}
-        members={members}
+        members={members.filter(member => member.id === existing.memberId)}
         existingSymptom={existing}
         onClose={onClose}
         onSubmit={(sym) => onUpdateSymptom(existing.id, sym)}
@@ -623,7 +623,7 @@ export function CareSheets({
     return (
       <AllergyFormSheet
         language={settings.language}
-        members={members}
+        members={sheet.defaultMemberId ? members.filter(member => member.id === sheet.defaultMemberId) : members}
         defaultMemberId={sheet.defaultMemberId}
         onClose={onClose}
         onSubmit={onAddAllergy}
@@ -637,7 +637,7 @@ export function CareSheets({
     return (
       <AllergyFormSheet
         language={settings.language}
-        members={members}
+        members={members.filter(member => member.id === existing.memberId)}
         existingAllergy={existing}
         onClose={onClose}
         onSubmit={(alg) => onUpdateAllergy(existing.id, alg)}
@@ -650,7 +650,7 @@ export function CareSheets({
     return (
       <VaccinationFormSheet
         language={settings.language}
-        members={members}
+        members={sheet.defaultMemberId ? members.filter(member => member.id === sheet.defaultMemberId) : members}
         defaultMemberId={sheet.defaultMemberId}
         onClose={onClose}
         onSubmit={onAddVaccination}
@@ -664,7 +664,7 @@ export function CareSheets({
     return (
       <VaccinationFormSheet
         language={settings.language}
-        members={members}
+        members={members.filter(member => member.id === existing.memberId)}
         existingVaccination={existing}
         onClose={onClose}
         onSubmit={(vac) => onUpdateVaccination(existing.id, vac)}
@@ -677,7 +677,7 @@ export function CareSheets({
     return (
       <HealthHistoryFormSheet
         language={settings.language}
-        members={members}
+        members={sheet.defaultMemberId ? members.filter(member => member.id === sheet.defaultMemberId) : members}
         defaultMemberId={sheet.defaultMemberId}
         onClose={onClose}
         onSubmit={onAddHealthHistory}
@@ -691,7 +691,7 @@ export function CareSheets({
     return (
       <HealthHistoryFormSheet
         language={settings.language}
-        members={members}
+        members={members.filter(member => member.id === existing.memberId)}
         existingItem={existing}
         onClose={onClose}
         onSubmit={(item) => onUpdateHealthHistory(existing.id, item)}
@@ -704,7 +704,7 @@ export function CareSheets({
     return (
       <MedicalDocumentFormSheet
         language={settings.language}
-        members={members}
+        members={sheet.defaultMemberId ? members.filter(member => member.id === sheet.defaultMemberId) : members}
         defaultMemberId={sheet.defaultMemberId}
         onClose={onClose}
         onSubmit={onAddDocument}
@@ -718,7 +718,7 @@ export function CareSheets({
     return (
       <MedicalDocumentFormSheet
         language={settings.language}
-        members={members}
+        members={members.filter(member => member.id === existing.memberId)}
         existingDocument={existing}
         onClose={onClose}
         onSubmit={(doc) => onUpdateDocument(existing.id, doc)}

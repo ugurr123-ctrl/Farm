@@ -285,6 +285,7 @@ export function TodayView({
             type="button"
             onClick={onOpenProfileGate}
             title={pStr.switchProfileBtn}
+            aria-label={pStr.switchProfileBtn}
             className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-2xl bg-white dark:bg-[#261E21] border border-[#302629]/10 dark:border-white/12 text-[#302629] dark:text-[#FFF6F1] text-xs font-semibold hover:border-[#F28B83] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D95765]"
           >
             {activeMember ? (
@@ -483,121 +484,6 @@ export function TodayView({
           </div>
         </div>
       </section>
-
-      {/* Family Profiles Selector Strip — Hidden in Solo mode */}
-      {!isSolo && (
-      <section aria-label={strings.familyProfiles}>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 className="font-display text-lg font-semibold text-[#302629] dark:text-[#FFF6F1]">
-            {strings.familyProfiles}
-          </h2>
-          <div className="flex items-center gap-2">
-            <></>
-            {selectedMemberId !== 'all' && (
-              <button
-                type="button"
-                onClick={() => onSelectMember('all')}
-                className="text-xs font-semibold text-[#B83D4C] dark:text-[#FFB3AC] hover:underline min-h-[36px] px-2"
-              >
-                {strings.showWholeFamily}
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-stretch gap-3 pb-1">
-          {members.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onSelectMember('all')}
-              aria-pressed={selectedMemberId === 'all'}
-              className={`flex flex-col items-center justify-center min-w-[82px] min-h-[104px] px-3 py-3 rounded-3xl border transition-all shrink-0 focus-visible:outline-2 focus-visible:outline-[#D95765] ${
-                selectedMemberId === 'all'
-                  ? 'bg-[#D95765] text-white border-[#D95765] shadow-sm shadow-[#D95765]/25'
-                  : 'bg-white dark:bg-[#261E21] text-[#302629] dark:text-[#FFF6F1] border-[#302629]/8 dark:border-white/10 hover:border-[#F28B83]'
-              }`}
-            >
-              <div
-                className={`w-12 h-12 rounded-full flex items-center justify-center font-display text-sm font-semibold ${
-                  selectedMemberId === 'all'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-[#FFD4B8]/60 dark:bg-[#34282C] text-[#302629] dark:text-[#FFF6F1]'
-                }`}
-              >
-                {strings.all}
-              </div>
-              <span className="text-xs font-semibold mt-2 whitespace-nowrap">
-                {strings.everyone}
-              </span>
-              <span
-                className={`text-[11px] tabular-nums mt-0.5 ${
-                  selectedMemberId === 'all'
-                    ? 'text-white/85'
-                    : 'text-[#6A5B60] dark:text-[#D2C0C5]'
-                }`}
-              >
-                {doseSlots.filter((s) => s.status === 'taken').length}/{doseSlots.length}
-              </span>
-            </button>
-          )}
-
-          {members.map((member) => {
-            const memberSlots = doseSlots.filter(
-              (s) => s.medication.memberId === member.id
-            );
-            const memberTaken = memberSlots.filter((s) => s.status === 'taken').length;
-            const isSelected = selectedMemberId === member.id;
-
-            return (
-              <button
-                key={member.id}
-                type="button"
-                onClick={() => onSelectMember(isSelected ? 'all' : member.id)}
-                aria-pressed={isSelected}
-                className={`flex flex-col items-center justify-center min-w-[88px] min-h-[104px] px-3 py-3 rounded-3xl border transition-all shrink-0 focus-visible:outline-2 focus-visible:outline-[#D95765] ${
-                  isSelected
-                    ? 'bg-[#FFF1E8] dark:bg-[#34282C] border-[#D95765] shadow-sm'
-                    : 'bg-white dark:bg-[#261E21] border-[#302629]/8 dark:border-white/10 hover:border-[#F28B83]'
-                }`}
-              >
-                <MemberAvatar member={member} size="md" active={isSelected} />
-                <span className="text-xs font-semibold text-[#302629] dark:text-[#FFF6F1] mt-2 whitespace-nowrap">
-                  {member.name}
-                </span>
-                <span className="text-[11px] text-[#6A5B60] dark:text-[#D2C0C5] tabular-nums mt-0.5">
-                  {memberSlots.length > 0
-                    ? `${memberTaken}/${memberSlots.length} ${ext.takenShort}`
-                    : ext.noDoses}
-                </span>
-              </button>
-            );
-          })}
-
-          {/* Always-Accessible Add Family Member Card (or Plan Upgrade when at limit) */}
-          <button
-            type="button"
-            onClick={onOpenAddMember}
-            className="flex flex-col items-center justify-center min-w-[92px] min-h-[104px] px-3 py-3 rounded-3xl border border-dashed border-[#D95765]/50 bg-[#FFF1E8]/60 dark:bg-[#261E21] hover:bg-[#FFF1E8] dark:hover:bg-[#34282C] hover:border-[#D95765] transition-all shrink-0 focus-visible:outline-2 focus-visible:outline-[#D95765]"
-          >
-            <span className="w-12 h-12 rounded-full bg-[#D95765]/12 dark:bg-[#49252B] text-[#D95765] dark:text-[#FFB3AC] flex items-center justify-center">
-              {atPlanLimit ? (
-                <Lock className="w-5 h-5" />
-              ) : (
-                <Plus className="w-5 h-5" />
-              )}
-            </span>
-            <span className="text-xs font-semibold text-[#B83D4C] dark:text-[#FFB3AC] mt-2 whitespace-nowrap">
-              {strings.addMember}
-            </span>
-            <span className="text-[10px] text-[#6A5B60] dark:text-[#D2C0C5] mt-0.5 whitespace-nowrap tabular-nums">
-              {atPlanLimit
-                ? `${members.length}/${PLAN_LIMITS[settings.planTier]}`
-                : `${CHARACTER_CATALOG.length}+`}
-            </span>
-          </button>
-        </div>
-      </section>
-      )}
 
       {/* Connected Family Health & Heart Rate Overview */}
       <></>
