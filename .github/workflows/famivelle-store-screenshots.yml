@@ -1,0 +1,51 @@
+name: Famivelle store screenshots (unsigned simulator)
+on:
+  push:
+    branches: [famivelle-keyubu-qa-20261223]
+    paths:
+      - '.github/workflows/famivelle-store-screenshots.yml'
+      - 'scripts/store-screenshot-*.ts*'
+      - 'scripts/capture-store-screenshots.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [iphone, ipad]
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run lint
+      - run: node --import tsx --test tests/store-screenshot-state.test.mjs
+      - name: Build capture-only actual UI, no cloud config
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('index.html')
+          s=p.read_text()
+          assert '/src/main.tsx' in s
+          p.write_text(s.replace('/src/main.tsx','/scripts/store-screenshot-entry.tsx',1))
+          PY
+          npm run ios:sync
+          git checkout -- index.html
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/store-screenshot \
+            CODE_SIGNING_ALLOWED=NO FAMIVELLE_API_ORIGIN="" build
+      - name: Capture actual localized app on simulator
+        run: bash scripts/capture-store-screenshots.sh ${{ matrix.family }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: famivelle-store-screenshots-${{ matrix.family }}
+          path: screenshots/${{ matrix.family }}/
+          retention-days: 14
+          if-no-files-found: error
