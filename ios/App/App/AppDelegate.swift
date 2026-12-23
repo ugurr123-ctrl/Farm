@@ -3,6 +3,7 @@ import Capacitor
 import HealthKit
 import UserNotifications
 import Security
+import CoreFoundation
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -315,7 +316,7 @@ final class FamivelleCloudPlugin: CAPPlugin, CAPBridgedPlugin {
     private let routes: Set<String> = [
         "/rest/v1/rpc/fv_create_family", "/rest/v1/rpc/fv_create_invite",
         "/rest/v1/rpc/fv_accept_invite", "/rest/v1/rpc/fv_leave_family",
-        "/rest/v1/rpc/fv_set_all_sharing", "/rest/v1/fv_medication_plans",
+        "/rest/v1/rpc/fv_set_all_sharing", "/rest/v1/rpc/fv_delete_account", "/rest/v1/fv_medication_plans",
         "/rest/v1/fv_dose_logs", "/rest/v1/fv_groups", "/rest/v1/fv_members", "/rest/v1/fv_shares"
     ]
     private let queryKeys: Set<String> = ["select","family_id","owner_id","id","offset","limit","order"]
@@ -576,6 +577,10 @@ final class FamivelleCloudPlugin: CAPPlugin, CAPBridgedPlugin {
         case "/rest/v1/rpc/fv_create_family": expected=["group_title","my_nickname"]
         case "/rest/v1/rpc/fv_create_invite","/rest/v1/rpc/fv_leave_family": expected=["group_id"]
         case "/rest/v1/rpc/fv_accept_invite": expected=["invitation","my_nickname"]
+        case "/rest/v1/rpc/fv_delete_account":
+            guard let confirmation=dict["confirm_delete"] as? NSNumber,
+                  CFGetTypeID(confirmation)==CFBooleanGetTypeID(), confirmation.boolValue else { throw FamivelleCloudError.invalidInput }
+            expected=["confirm_delete"]
         case "/rest/v1/rpc/fv_set_all_sharing": expected=["group_id","recipient_id","enabled"]
         case "/rest/v1/fv_medication_plans":
             expected=method=="POST"
@@ -623,6 +628,12 @@ final class FamivelleCloudPlugin: CAPPlugin, CAPBridgedPlugin {
             if (200..<300).contains(reply.status) && !reply.data.isEmpty {
                 guard let text=String(data:reply.data,encoding:.utf8) else { throw FamivelleCloudError.malformedResponse }
                 responseBody=text
+                if path=="/rest/v1/rpc/fv_delete_account" {
+                    // On either verified deletion or already-absent response, remove the local credential.
+                    let result=text.trimmingCharacters(in:.whitespacesAndNewlines)
+                    guard result=="true" || result=="false" else { throw FamivelleCloudError.malformedResponse }
+                    try self.clearSession()
+                }
             }
             return ["status":reply.status,"body":responseBody]
         }

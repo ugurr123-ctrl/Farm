@@ -28,8 +28,8 @@ This is a local source candidate, not a published or deployed mobile build.
   recipient GETs depend on server RLS. The native marker is not authentication.
 - Remaining release requirements: unsigned Xcode compiler check, configured
   and verified HTTPS gateway in a separate reviewed build, physical iPhone
-  sign-in and two-account sharing/revocation tests, genuine account deletion
-  workflow, organizer transfer/closure, comprehensive locale and accessibility
+  sign-in and two-account sharing/revocation tests, verified own-account deletion
+  workflow, organizer transfer on account deletion, comprehensive accessibility
   review, privacy and retention review. Current UI Turkish and English only
   (other app locales receive English fallback). No native compiler available
   in the Windows review environment. No app-store upload or billing.

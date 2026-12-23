@@ -45,3 +45,17 @@ test('native bridge is Keychain-based, origin-bound, and does not return auth to
   assert.match(s,/method=="GET" \|\| owner=="eq\."\+ownerId/);
   assert.match(s,/URLQueryItem\(name:"scope",value:"local"\)/);
 });
+
+test('native deletion validates explicit boolean and clears secure session only on verified server result',()=>{
+  const all=read('ios/App/App/AppDelegate.swift');
+  const section=all.slice(all.indexOf('private enum FamivelleCloudError:'));
+  assert.match(section,/case "\/rest\/v1\/rpc\/fv_delete_account"/);
+  assert.match(section,/CFGetTypeID\(confirmation\)==CFBooleanGetTypeID\(\), confirmation.boolValue/);
+  assert.match(section,/expected=\["confirm_delete"\]/);
+  assert.match(section,/guard result=="true" \|\| result=="false" else \{ throw FamivelleCloudError.malformedResponse \}\s*try self.clearSession\(\)/);
+  const panel=read('src/components/CloudFamilyPanel.tsx');
+  assert.match(panel,/disabled=\{!deleteConfirmed\}/);
+  assert.match(panel,/window.confirm\(t\("Confirm permanent account deletion\?"\)\)/);
+  assert.match(panel,/await c.api.deleteOwnAccount\(true\);clear\(\);/);
+  assert.doesNotMatch(panel,/clearFamivelleState|localStorage|sessionStorage/);
+});

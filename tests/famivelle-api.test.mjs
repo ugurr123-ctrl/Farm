@@ -144,3 +144,14 @@ test('family, member, consent and recipient reads are scoped, validated and neve
   const bad=harness([[{...share,owner_id:otherId}]]);
   await assert.rejects(bad.api.listOwnShares(familyId),code('invalid_response'));
 });
+
+test('account deletion requires explicit true confirmation, sends no account selector and trusts only boolean response',async()=>{
+  const {api,calls}=harness([true,false,{}]);
+  await assert.rejects(api.deleteOwnAccount(false),code('invalid_input'));
+  assert.equal(calls.length,0);
+  assert.equal(await api.deleteOwnAccount(true),true);
+  assert.equal(await api.deleteOwnAccount(true),false);
+  assert.ok(calls.every(c=>c.url.pathname==='/rest/v1/rpc/fv_delete_account'));
+  assert.deepEqual(calls.map(c=>c.body),[{confirm_delete:true},{confirm_delete:true}]);
+  await assert.rejects(api.deleteOwnAccount(true),code('invalid_response'));
+});

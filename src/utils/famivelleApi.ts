@@ -302,6 +302,10 @@ export function createFamivelleApi(options: FamivelleApiOptions) {
     async acceptInvite(invitation: string,myNickname: string): Promise<string> {
       return uuid(await rpc('fv_accept_invite',{invitation:text(invitation,512),my_nickname:text(myNickname,60)}),'invalid_response');
     },
+    async deleteOwnAccount(confirmDelete: true): Promise<boolean> {
+      if(confirmDelete!==true)return fail("invalid_input");
+      return bool(await rpc("fv_delete_account",{confirm_delete:true}),"invalid_response");
+    },
     async leaveFamily(groupId: string): Promise<boolean> {
       return bool(await rpc('fv_leave_family',{group_id:uuid(groupId)}),'invalid_response');
     },
