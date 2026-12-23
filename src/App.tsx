@@ -61,6 +61,7 @@ import { SeniorTodayView } from './components/SeniorTodayView';
 import { ProfileGateView } from './components/ProfileGateView';
 import { OnboardingResult, OnboardingView } from './components/OnboardingView';
 import { FamilyView } from './components/FamilyView';
+import { CloudFamilyPanel } from './components/CloudFamilyPanel';
 import { HealthView } from './components/HealthView';
 import { CalendarView } from './components/CalendarView';
 import { ActiveSheetState, CareSheets } from './components/CareSheets';
@@ -1472,7 +1473,7 @@ export default function App() {
                 )}
 
                 {activeTab === 'family' && (
-                  <FamilyView
+                  <><CloudFamilyPanel language={settings.language} /><FamilyView
                     todayIso={todayIso}
                     members={members}
                     familyCircle={familyCircle}
@@ -1519,7 +1520,7 @@ export default function App() {
                     onOpenPlanSheet={unavailable}
                     onClearAllData={handleClearAllData}
                     onLoadSampleData={handleLoadSampleData}
-                  />
+                  /></>
                 )}
 
                 {activeTab === 'health' && (

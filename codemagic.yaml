@@ -28,7 +28,7 @@ workflows:
           set -euo pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-simulator \
-            CODE_SIGNING_ALLOWED=NO build
+            CODE_SIGNING_ALLOWED=NO FAMIVELLE_API_ORIGIN=https://famivelle-31-77-112-232.sslip.io build
           ditto -c -k --keepParent build/ios-simulator/Build/Products/Debug-iphonesimulator/App.app Famivelle-simulator.zip
     artifacts:
       - Famivelle-simulator.zip
