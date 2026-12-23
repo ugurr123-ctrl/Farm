@@ -14,8 +14,8 @@ jobs:
     timeout-minutes: 45
     environment: famivelle-appstore-signing
     env:
-      SOURCE_SHA: '04b49e6171879462114d96877240ac54b869b7fe'
-      BUILD_NUMBER: '2026.12.24'
+      SOURCE_SHA: '91e575d716c26c6cdc0676f5a587e7b07c063435'
+      BUILD_NUMBER: '2026.12.25'
       BUNDLE_ID: 'com.ugurbilgin.famivelle'
       API_ORIGIN: 'https://famivelle-31-77-112-232.sslip.io'
       MARKETING_VERSION: '1.0'
@@ -23,7 +23,7 @@ jobs:
       - name: Checkout exact reviewed source (not the workflow branch)
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: '04b49e6171879462114d96877240ac54b869b7fe'
+          ref: '91e575d716c26c6cdc0676f5a587e7b07c063435'
           persist-credentials: false
       - name: Set up Node before any signing credential is imported
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -43,7 +43,14 @@ jobs:
           npm ci
           npm run lint
           node --import tsx --test tests/*.test.mjs
+          node scripts/third-party-notices.mjs --check
           npm run ios:sync
+          # Confirm source, generated web output, and native local public
+          # bundle contains the exact authentic notices before any key access.
+          for notice in THIRD_PARTY_NOTICES.txt Fraunces-OFL.txt Plus-Jakarta-Sans-OFL.txt Cordova-Apache-LICENSE.txt Cordova-NOTICE.txt; do
+            cmp "public/licenses/$notice" "dist/licenses/$notice"
+            cmp "public/licenses/$notice" "ios/App/App/public/licenses/$notice"
+          done
           # The checked-in helper only accepts a single integer, so set this
           # prospective three-part CFBundleVersion on the ephemeral checkout.
           # Existing ASC build history must still be checked before upload.
@@ -187,6 +194,17 @@ jobs:
           archived_apps=("$d/Famivelle.xcarchive/Products/Applications/"*.app)
           test "${#archived_apps[@]}" = 1
           verify_healthkit_metadata "${archived_apps[0]}"
+          verify_notice_assets() {
+            local app="$1" notice
+            for notice in THIRD_PARTY_NOTICES.txt Fraunces-OFL.txt Plus-Jakarta-Sans-OFL.txt Cordova-Apache-LICENSE.txt Cordova-NOTICE.txt; do
+              test -f "$app/public/licenses/$notice"
+              cmp "public/licenses/$notice" "$app/public/licenses/$notice"
+            done
+            grep -Fq 'Lucide Contributors' "$app/public/licenses/THIRD_PARTY_NOTICES.txt"
+            grep -Fq 'The MIT License (MIT) (for portions derived from Feather)' "$app/public/licenses/THIRD_PARTY_NOTICES.txt"
+            printf 'Runtime license notices verified in device bundle.\n'
+          }
+          verify_notice_assets "${archived_apps[0]}"
           # Export only. No Apple account/API token and no -allowProvisioningUpdates.
           python3 - "$d" "$team" "$uuid" "$cert_sha1" "$BUNDLE_ID" <<'PY'
           import pathlib,plistlib,sys
@@ -206,6 +224,7 @@ jobs:
           apps=("$d/ipa/Payload/"*.app); test "${#apps[@]}" = 1
           app="${apps[0]}"
           verify_healthkit_metadata "$app"
+          verify_notice_assets "$app"
           codesign --verify --deep --strict "$app"
           codesign -d --entitlements :- "$app" > "$d/signed-entitlements.plist" 2>/dev/null
           security cms -D -i "$app/embedded.mobileprovision" -o "$d/embedded.plist"
