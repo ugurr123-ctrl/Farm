@@ -36,7 +36,11 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Famivelle reads the steps and measurements you choose to show in My Apple Health on this device. It does not share them with your family or write to Apple Health. Famivelle, seçtiğiniz adım ve ölçüm verilerini bu cihazda Sağlık verilerim bölümünde gösterir. Bunları ailenizle paylaşmaz veya Apple Sağlık’a yazmaz.</string>
+	<string>Famivelle reads the steps and health measurements you choose to display in My Apple Health on this device only. It does not share those measurements with your family or upload them.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Famivelle uses Apple Health only to read and display the measurements you choose on this device. It does not request permission to add or change data in Apple Health and does not write health data.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

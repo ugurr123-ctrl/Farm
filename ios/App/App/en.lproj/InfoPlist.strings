@@ -1,0 +1,2 @@
+"NSHealthShareUsageDescription" = "Famivelle reads the steps and health measurements you choose to display in My Apple Health on this device only. It does not share those measurements with your family or upload them.";
+"NSHealthUpdateUsageDescription" = "Famivelle uses Apple Health only to read and display the measurements you choose on this device. It does not request permission to add or change data in Apple Health and does not write health data.";

@@ -1,0 +1,2 @@
+"NSHealthShareUsageDescription" = "Famivelle, seçtiğiniz adım ve sağlık ölçümlerini yalnızca bu cihazdaki Sağlık verilerim bölümünde göstermek için okur. Bu ölçümleri ailenizle paylaşmaz veya sunucuya yüklemez.";
+"NSHealthUpdateUsageDescription" = "Famivelle, Apple Sağlık’ı yalnızca seçtiğiniz ölçümleri bu cihazda okumak ve göstermek için kullanır. Apple Sağlık’a veri ekleme veya değiştirme izni istemez ve sağlık verisi yazmaz.";
