@@ -32,6 +32,11 @@ export function addLocalDaysIso(dateIso: string, offset: number): string {
   return getLocalDateIso(date);
 }
 
+/** The civil-date grid uses Gregorian arithmetic; use the same calendar for every localized label. */
+export function formatGregorianCalendarDate(date: Date, locale: string, options: Intl.DateTimeFormatOptions): string {
+  return date.toLocaleDateString(locale, { ...options, calendar: 'gregory' });
+}
+
 export function formatLocalWeekdayShort(locale: string, weekday: number): string {
   // UTC anchor is for weekday names only; weekday 0 is Sunday in medication schedules.
   const anchor = new Date(Date.UTC(2024, 0, 7 + weekday));

@@ -26,6 +26,7 @@ import {
   SharedCareTask,
 } from '../types/famivelle';
 import { buildDailyDoseSlots, formatLocalWeekdayShort, parseLocalDateIso } from '../utils/medicationHelpers';
+import { formatGregorianCalendarDate } from '../utils/localDate';
 import { getStrings } from '../utils/i18n';
 import { getExtendedStrings } from '../utils/i18nExtended';
 import { MemberAvatar } from './MemberAvatar';
@@ -69,7 +70,7 @@ function toIsoDate(year: number, monthIndex: number, day: number) {
 }
 
 function formatReadableDate(iso: string, locale: string) {
-  return parseLocalDateIso(iso).toLocaleDateString(locale, {
+  return formatGregorianCalendarDate(parseLocalDateIso(iso), locale, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
@@ -161,7 +162,7 @@ export function CalendarView({
 
   const monthLabel = useMemo(
     () =>
-      new Date(viewYear, viewMonth, 1).toLocaleDateString(strings.locale, {
+      formatGregorianCalendarDate(new Date(viewYear, viewMonth, 1), strings.locale, {
         month: 'long',
         year: 'numeric',
       }),

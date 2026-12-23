@@ -19,7 +19,9 @@ test('simulator capture retries blank frames and fails closed before packaging u
   const s=read('scripts/capture-store-screenshots.sh');
   assert.match(s,/swiftc scripts\/check-store-capture.swift/);
   assert.match(s,/for attempt in 1 2 3 4 5/);
-  assert.match(s,/if "\$checker" "\$raw"; then rendered=true/);
+  assert.match(s,/if "\$checker" "\$raw"; then/);
+  assert.match(s,/sleep 15/);
+  assert.match(s,/FV_CAPTURE_CASES/);
   assert.match(s,/UI did not render/);
 });
 test('capture checker rejects centered splash and retry loop resets the app process',()=>{

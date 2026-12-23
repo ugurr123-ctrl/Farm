@@ -8,7 +8,15 @@ read -r -a languages <<< "${FV_CAPTURE_LANGUAGES:-en tr es de fr it pt ar}"
 read -r -a screens <<< "${FV_CAPTURE_SCREENS:-onboarding today calendar settings}"
 for language in "${languages[@]}"; do case "$language" in en|tr|es|de|fr|it|pt|ar) ;; *) exit 2;; esac; done
 for screen in "${screens[@]}"; do case "$screen" in onboarding|today|calendar|settings) ;; *) exit 2;; esac; done
+case_filter="${FV_CAPTURE_CASES:-}"
 expected=$((${#languages[@]} * ${#screens[@]}))
+if [[ -n "$case_filter" ]]; then
+  read -r -a cases <<< "$case_filter"
+  for case_id in "${cases[@]}"; do
+    [[ "$case_id" =~ ^(en|tr|es|de|fr|it|pt|ar)/(onboarding|today|calendar|settings)$ ]] || exit 2
+  done
+  expected=${#cases[@]}
+fi
 test "$expected" -gt 0
 mkdir -p "$output"
 xcrun simctl list devices available -j > "$output/available-devices.json"
@@ -54,6 +62,7 @@ printf 'device_family,language,screen,width,height,filename\n' > "$output/manife
 for language in "${languages[@]}"; do
   mkdir -p "$output/$language"
   for screen in "${screens[@]}"; do
+    if [[ -n "$case_filter" && " $case_filter " != *" $language/$screen "* ]]; then continue; fi
     python3 - "$template" "$app/public/index.html" "$language" "$screen" <<'PY'
 import json,sys
 from pathlib import Path
@@ -83,7 +92,16 @@ PY
       for attempt in 1 2 3 4 5; do
         sleep 6
         if xcrun simctl io "$udid" screenshot --type=png "$raw"; then
-          if "$checker" "$raw"; then rendered=true; break; fi
+          if "$checker" "$raw"; then
+            # A settings sheet can be in its entrance animation even after the
+            # first nonblank frame. Allow the real modal to settle, then capture again.
+            if [[ "$screen" = settings ]]; then
+              sleep 15
+              xcrun simctl io "$udid" screenshot --type=png "$raw" || continue
+              "$checker" "$raw" || continue
+            fi
+            rendered=true; break
+          fi
         fi
       done
       if [[ "$rendered" = true ]]; then break; fi
