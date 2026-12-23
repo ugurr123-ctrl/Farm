@@ -1,0 +1,25 @@
+name: Famivelle unsigned iOS QA
+on:
+  push:
+    branches: [famivelle-keyubu-qa-20261223]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run lint
+      - run: node --import tsx --test tests/*.test.mjs
+      - run: npm run ios:sync
+      - name: Compile unsigned simulator app (no upload)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-simulator \
+            CODE_SIGNING_ALLOWED=NO FAMIVELLE_API_ORIGIN=https://famivelle-31-77-112-232.sslip.io build
