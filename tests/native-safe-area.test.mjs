@@ -22,3 +22,13 @@ test('simulator capture retries blank frames and fails closed before packaging u
   assert.match(s,/if "\$checker" "\$raw"; then rendered=true/);
   assert.match(s,/UI did not render/);
 });
+test('capture checker rejects centered splash and retry loop resets the app process',()=>{
+ const swift=read('scripts/check-store-capture.swift'),capture=read('scripts/capture-store-screenshots.sh');
+ assert.match(swift,/row <= 18 \|\| row >= 32/);
+ assert.match(swift,/outerColors.count >= 8/);
+ assert.match(capture,/for cycle in 1 2 3/);
+ assert.match(capture,/if \[\[ "\$cycle" = 3 \]\]/);
+ assert.match(capture,/Retrying cold launch/);
+ assert.match(capture,/FV_CAPTURE_LANGUAGES/);
+ assert.match(capture,/FV_CAPTURE_SCREENS/);
+});

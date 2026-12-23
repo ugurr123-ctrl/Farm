@@ -24,7 +24,7 @@ jobs:
       matrix:
         family: [iphone, ipad]
     runs-on: macos-26-intel
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,6 +49,11 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/store-screenshot \
             CODE_SIGNING_ALLOWED=NO FAMIVELLE_API_ORIGIN="" build
       - name: Capture actual localized app on simulator
+        env:
+          # On this repair push, keep the verified 30 iPad captures and replace
+          # only the two English splash frames. Manual dispatch captures all.
+          FV_CAPTURE_LANGUAGES: ${{ matrix.family == 'ipad' && github.event_name == 'push' && 'en' || 'en tr es de fr it pt ar' }}
+          FV_CAPTURE_SCREENS: ${{ matrix.family == 'ipad' && github.event_name == 'push' && 'today calendar' || 'onboarding today calendar settings' }}
         run: bash scripts/capture-store-screenshots.sh ${{ matrix.family }}
       - uses: actions/upload-artifact@v4
         if: always()

@@ -4,6 +4,12 @@ case "${1:-}" in iphone|ipad) family="$1";; *) echo "usage: $0 iphone|ipad" >&2;
 app='build/store-screenshot/Build/Products/Debug-iphonesimulator/App.app'
 bundle='com.ugurbilgin.famivelle'
 output="screenshots/$family"
+read -r -a languages <<< "${FV_CAPTURE_LANGUAGES:-en tr es de fr it pt ar}"
+read -r -a screens <<< "${FV_CAPTURE_SCREENS:-onboarding today calendar settings}"
+for language in "${languages[@]}"; do case "$language" in en|tr|es|de|fr|it|pt|ar) ;; *) exit 2;; esac; done
+for screen in "${screens[@]}"; do case "$screen" in onboarding|today|calendar|settings) ;; *) exit 2;; esac; done
+expected=$((${#languages[@]} * ${#screens[@]}))
+test "$expected" -gt 0
 mkdir -p "$output"
 xcrun simctl list devices available -j > "$output/available-devices.json"
 xcrun simctl list runtimes -j > "$output/available-runtimes.json"
@@ -45,9 +51,9 @@ template="$(mktemp)"
 cp "$app/public/index.html" "$template"
 trap 'rm -f "$template" "$checker"; rmdir "$(dirname "$checker")" || true; xcrun simctl shutdown "$udid" || true' EXIT
 printf 'device_family,language,screen,width,height,filename\n' > "$output/manifest.csv"
-for language in en tr es de fr it pt ar; do
+for language in "${languages[@]}"; do
   mkdir -p "$output/$language"
-  for screen in onboarding today calendar settings; do
+  for screen in "${screens[@]}"; do
     python3 - "$template" "$app/public/index.html" "$language" "$screen" <<'PY'
 import json,sys
 from pathlib import Path
@@ -61,15 +67,27 @@ PY
     codesign --force --deep --sign - --timestamp=none "$app"
     xcrun simctl uninstall "$udid" "$bundle" || true
     xcrun simctl install "$udid" "$app"
-    xcrun simctl launch --terminate-running-process "$udid" "$bundle"
     raw="$output/$language/$screen.png"
     jpg="$output/$language/$screen.jpg"
     # Wait for the actual UI, retry blank/loading frames; never export a blank screen.
     rendered=false
-    for attempt in 1 2 3 4 5; do
-      sleep 4
-      xcrun simctl io "$udid" screenshot --type=png "$raw"
-      if "$checker" "$raw"; then rendered=true; break; fi
+    # A blank WebView can remain stuck after an install. Relaunch, and
+    # reinstall on the third cycle, rather than only waiting on the same process.
+    for cycle in 1 2 3; do
+      xcrun simctl terminate "$udid" "$bundle" || true
+      if [[ "$cycle" = 3 ]]; then
+        xcrun simctl uninstall "$udid" "$bundle" || true
+        xcrun simctl install "$udid" "$app"
+      fi
+      if ! xcrun simctl launch --terminate-running-process "$udid" "$bundle"; then continue; fi
+      for attempt in 1 2 3 4 5; do
+        sleep 6
+        if xcrun simctl io "$udid" screenshot --type=png "$raw"; then
+          if "$checker" "$raw"; then rendered=true; break; fi
+        fi
+      done
+      if [[ "$rendered" = true ]]; then break; fi
+      echo "Retrying cold launch: $family/$language/$screen cycle $cycle"
     done
     if [[ "$rendered" != true ]]; then echo "UI did not render: $family/$language/$screen" >&2; exit 1; fi
     # Export RGB JPEG to satisfy App Store's no-alpha requirement; no crop/resizing/overlays.
@@ -85,4 +103,4 @@ PY
     xcrun simctl terminate "$udid" "$bundle" || true
   done
 done
-test "$(find "$output" -name '*.jpg' | wc -l | tr -d ' ')" = 32
+test "$(find "$output" -name '*.jpg' | wc -l | tr -d ' ')" = "$expected"
