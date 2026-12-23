@@ -97,3 +97,42 @@ body,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* iOS viewport-fit=cover: keep actual content and controls out of hardware cutouts,
+   status bar and Home indicator. CSS env() resolves to zero in ordinary browsers. */
+:root {
+  --fv-safe-top: env(safe-area-inset-top, 0px);
+  --fv-safe-right: env(safe-area-inset-right, 0px);
+  --fv-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --fv-safe-left: env(safe-area-inset-left, 0px);
+}
+.fv-safe-main {
+  --fv-content-gutter: 1rem;
+  --fv-content-bottom: 3rem;
+  padding-top: calc(1rem + var(--fv-safe-top));
+  padding-right: calc(var(--fv-content-gutter) + var(--fv-safe-right));
+  padding-bottom: calc(var(--fv-content-bottom) + var(--fv-safe-bottom));
+  padding-left: calc(var(--fv-content-gutter) + var(--fv-safe-left));
+}
+.fv-safe-main.fv-main-with-nav { --fv-content-bottom: 6rem; }
+@media (min-width: 640px) { .fv-safe-main { --fv-content-gutter: 1.5rem; } }
+@media (min-width: 1024px) { .fv-safe-main { --fv-content-gutter: 2rem; } }
+.fv-safe-onboarding {
+  min-height: calc(100vh - 4rem - var(--fv-safe-top) - var(--fv-safe-bottom));
+  min-height: calc(100dvh - 4rem - var(--fv-safe-top) - var(--fv-safe-bottom));
+}
+.fv-safe-bottom-nav {
+  padding-right: var(--fv-safe-right);
+  padding-bottom: var(--fv-safe-bottom);
+  padding-left: var(--fv-safe-left);
+}
+.fv-safe-sheet {
+  padding-top: var(--fv-safe-top);
+  padding-right: var(--fv-safe-right);
+  padding-bottom: var(--fv-safe-bottom);
+  padding-left: var(--fv-safe-left);
+}
+.fv-safe-sheet-panel {
+  max-height: min(88vh, calc(100vh - var(--fv-safe-top) - var(--fv-safe-bottom) - 12px));
+  max-height: min(88dvh, calc(100dvh - var(--fv-safe-top) - var(--fv-safe-bottom) - 12px));
+}

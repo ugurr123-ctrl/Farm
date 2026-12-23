@@ -190,7 +190,7 @@ export function OnboardingView({
     (preferSeniorMode ? pStr.seniorProfileLabel : oStr.roleOptions[careRole]);
 
   return (
-    <div className="min-h-[calc(100vh-2.5rem)] flex flex-col justify-between py-3 sm:py-5 max-w-5xl mx-auto">
+    <div className="fv-safe-onboarding flex flex-col justify-between py-3 sm:py-5 max-w-5xl mx-auto">
       {/* Clean Top Bar: Wordmark · Step Indicator · Language + Skip */}
       <header className="flex items-center justify-between gap-3 pb-4">
         <div className="flex items-baseline gap-3 min-w-0">

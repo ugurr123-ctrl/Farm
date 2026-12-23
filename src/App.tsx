@@ -1287,10 +1287,10 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#FFF7F2] dark:bg-[#1B1517] text-[#302629] dark:text-[#FFF6F1] transition-colors duration-200">
       <main
-        className={`max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 ${
+        className={`max-w-6xl mx-auto fv-safe-main ${
           settings.seniorMode || profileGateOpen || showOnboarding
-            ? 'pb-12'
-            : 'pb-24'
+            ? 'fv-main-no-nav'
+            : 'fv-main-with-nav'
         }`}
       >
         {hasSampleHousehold(appState) && (

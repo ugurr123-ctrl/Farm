@@ -30,7 +30,7 @@ export function BottomSheet({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end md:items-center justify-center"
+          className="fv-safe-sheet fixed inset-0 z-50 flex items-end md:items-center justify-center"
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -49,7 +49,7 @@ export function BottomSheet({
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: '100%', opacity: 0.85 }}
             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 w-full md:max-w-lg max-h-[88vh] flex flex-col bg-[#FFF7F2] dark:bg-[#1B1517] rounded-t-[28px] md:rounded-[28px] shadow-2xl shadow-[#302629]/15 border border-[#302629]/8 dark:border-white/14 overflow-hidden"
+            className="relative z-10 w-full md:max-w-lg fv-safe-sheet-panel flex flex-col bg-[#FFF7F2] dark:bg-[#1B1517] rounded-t-[28px] md:rounded-[28px] shadow-2xl shadow-[#302629]/15 border border-[#302629]/8 dark:border-white/14 overflow-hidden"
           >
             <div className="flex justify-center pt-3 pb-1 md:hidden">
               <div className="w-10 h-1.5 rounded-full bg-[#302629]/15 dark:bg-white/20" />

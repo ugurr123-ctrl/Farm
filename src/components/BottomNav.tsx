@@ -37,8 +37,7 @@ export function BottomNav({
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 bg-white/94 dark:bg-[#261E21]/95 backdrop-blur-md border-t border-[#302629]/8 dark:border-white/12 shadow-[0_-4px_24px_rgba(48,38,41,0.05)]"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      className="fv-safe-bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-white/94 dark:bg-[#261E21]/95 backdrop-blur-md border-t border-[#302629]/8 dark:border-white/12 shadow-[0_-4px_24px_rgba(48,38,41,0.05)]"
     >
       <div
         className={`max-w-xl mx-auto grid grid-cols-4 items-center px-2 ${

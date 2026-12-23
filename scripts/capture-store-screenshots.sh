@@ -38,10 +38,12 @@ xcrun simctl boot "$udid" || true
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl status_bar "$udid" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100 || true
 test -f "$app/public/index.html"
+checker="$(mktemp -d)/check-capture"
+swiftc scripts/check-store-capture.swift -o "$checker"
 # Copy the original capture-only HTML once; each install gets one fixed explicit case.
 template="$(mktemp)"
 cp "$app/public/index.html" "$template"
-trap 'rm -f "$template"; xcrun simctl shutdown "$udid" || true' EXIT
+trap 'rm -f "$template" "$checker"; rmdir "$(dirname "$checker")" || true; xcrun simctl shutdown "$udid" || true' EXIT
 printf 'device_family,language,screen,width,height,filename\n' > "$output/manifest.csv"
 for language in en tr es de fr it pt ar; do
   mkdir -p "$output/$language"
@@ -60,10 +62,16 @@ PY
     xcrun simctl uninstall "$udid" "$bundle" || true
     xcrun simctl install "$udid" "$app"
     xcrun simctl launch --terminate-running-process "$udid" "$bundle"
-    sleep 4
     raw="$output/$language/$screen.png"
     jpg="$output/$language/$screen.jpg"
-    xcrun simctl io "$udid" screenshot --type=png "$raw"
+    # Wait for the actual UI, retry blank/loading frames; never export a blank screen.
+    rendered=false
+    for attempt in 1 2 3 4 5; do
+      sleep 4
+      xcrun simctl io "$udid" screenshot --type=png "$raw"
+      if "$checker" "$raw"; then rendered=true; break; fi
+    done
+    if [[ "$rendered" != true ]]; then echo "UI did not render: $family/$language/$screen" >&2; exit 1; fi
     # Export RGB JPEG to satisfy App Store's no-alpha requirement; no crop/resizing/overlays.
     sips -s format jpeg -s formatOptions best "$raw" --out "$jpg" >/dev/null
     width="$(sips -g pixelWidth "$jpg" | awk '/pixelWidth/{print $2}')"
