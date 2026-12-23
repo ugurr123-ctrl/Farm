@@ -1,4 +1,4 @@
-name: Famivelle protected signed release validation (NO upload)
+name: Famivelle protected build and App Store Connect upload only
 on:
   push:
     branches: [release-signing-famivelle-20261223]
@@ -11,7 +11,7 @@ jobs:
   release:
     if: github.repository == 'ugurr123-ctrl/Farm' && github.ref == 'refs/heads/release-signing-famivelle-20261223' && github.event_name == 'push'
     runs-on: macos-26-intel
-    timeout-minutes: 35
+    timeout-minutes: 45
     environment: famivelle-appstore-signing
     env:
       SOURCE_SHA: '37614f6dbc26b80e55806c1737f564925c1e904c'
@@ -60,7 +60,7 @@ jobs:
           xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/fv-source-packages"
           test -f ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
-      - name: Import scoped distribution credentials, validate exact profile and export (no upload)
+      - name: Import scoped distribution credentials and verify signed export (no upload key)
         shell: bash
         env:
           P12_B64: ${{ secrets.APPLE_DISTRIBUTION_P12_BASE64 }}
@@ -203,4 +203,74 @@ jobs:
           # Public repo: never publish even a signed IPA to Actions artifact storage.
           digest="$(shasum -a 256 "${ipas[0]}" | cut -d' ' -f1)"
           printf 'SIGNED IPA VALIDATED SHA256=%s\n' "$digest"
-          printf 'Export-only validation completed. IPA is destroyed on runner exit, not uploaded.\n'
+          # Transfer only the already-validated IPA and its hash to a private
+          # directory on this same ephemeral runner, never an Actions artifact.
+          handoff="$RUNNER_TEMP/fv-release-upload-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          test ! -e "$handoff"
+          mkdir -m 700 "$handoff"
+          install -m 600 "${ipas[0]}" "$handoff/Famivelle.ipa"
+          printf '%s  Famivelle.ipa\n' "$digest" > "$handoff/sha256.txt"
+          (cd "$handoff" && shasum -a 256 -c sha256.txt)
+          printf 'Verified private IPA handoff ready; signing keychain and profile will be removed now.\n'
+      - name: Validate and upload this exact verified IPA to App Store Connect only
+        shell: bash
+        env:
+          ASC_KEY_P8_B64: ${{ secrets.ASC_UPLOAD_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_UPLOAD_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_UPLOAD_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          handoff="$RUNNER_TEMP/fv-release-upload-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          test -d "$handoff" && test ! -L "$handoff"
+          test -f "$handoff/Famivelle.ipa" && test ! -L "$handoff/Famivelle.ipa"
+          test -f "$handoff/sha256.txt" && test ! -L "$handoff/sha256.txt"
+          (cd "$handoff" && shasum -a 256 -c sha256.txt)
+          test -n "$ASC_KEY_P8_B64"
+          [[ "$ASC_KEY_ID" =~ ^[A-Z0-9]{10}$ ]]
+          [[ "$ASC_ISSUER_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]
+          key_id="$ASC_KEY_ID"; issuer="$ASC_ISSUER_ID"
+          unset ASC_KEY_ID ASC_ISSUER_ID
+          # Apple altool's documented private-key search location. The owner-
+          # approved Developer-role key exists only in this final upload step.
+          keydir="$HOME/.appstoreconnect/private_keys"
+          mkdir -p -m 700 "$keydir"
+          test ! -L "$keydir"
+          keyfile="$keydir/AuthKey_$key_id.p8"
+          test ! -e "$keyfile" && test ! -L "$keyfile"
+          printf '%s\n' "$keyfile" > "$handoff/key-path.txt"
+          cleanup_upload() {
+            rm -f -- "$keyfile"
+            case "$handoff" in "$RUNNER_TEMP"/fv-release-upload-*) rm -rf -- "$handoff";; *) exit 1;; esac
+          }
+          trap cleanup_upload EXIT
+          printf '%s' "$ASC_KEY_P8_B64" | base64 -D > "$keyfile"
+          unset ASC_KEY_P8_B64
+          chmod 600 "$keyfile"
+          openssl pkey -in "$keyfile" -check -noout >/dev/null 2>&1
+          # Validate first; nonzero exit stops the upload. Upload delivers only
+          # this binary for Apple processing; no TestFlight group assignment,
+          # App Review submission, release or publication command is present.
+          xcrun altool --validate-app -f "$handoff/Famivelle.ipa" -t ios \
+            --apiKey "$key_id" --apiIssuer "$issuer" --output-format json
+          xcrun altool --upload-app -f "$handoff/Famivelle.ipa" -t ios \
+            --apiKey "$key_id" --apiIssuer "$issuer" --output-format json
+          printf 'App Store Connect upload command completed; verify Apple processing independently.\n'
+      - name: Always remove any remaining private runner handoff
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          handoff="$RUNNER_TEMP/fv-release-upload-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          case "$handoff" in "$RUNNER_TEMP"/fv-release-upload-*) ;; *) exit 1;; esac
+          if [[ -d "$handoff" && ! -L "$handoff" ]]; then
+            if [[ -f "$handoff/key-path.txt" && ! -L "$handoff/key-path.txt" ]]; then
+              keyfile="$(cat "$handoff/key-path.txt")"
+              keydir="$HOME/.appstoreconnect/private_keys"
+              stem="${keyfile##*/}"
+              if [[ "$keyfile" = "$keydir/$stem" && "$stem" =~ ^AuthKey_[A-Z0-9]{10}\.p8$ ]]; then
+                rm -f -- "$keyfile"
+              fi
+            fi
+            rm -rf -- "$handoff"
+          fi
