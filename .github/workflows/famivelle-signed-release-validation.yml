@@ -14,8 +14,8 @@ jobs:
     timeout-minutes: 45
     environment: famivelle-appstore-signing
     env:
-      SOURCE_SHA: '37614f6dbc26b80e55806c1737f564925c1e904c'
-      BUILD_NUMBER: '2026.12.23'
+      SOURCE_SHA: '04b49e6171879462114d96877240ac54b869b7fe'
+      BUILD_NUMBER: '2026.12.24'
       BUNDLE_ID: 'com.ugurbilgin.famivelle'
       API_ORIGIN: 'https://famivelle-31-77-112-232.sslip.io'
       MARKETING_VERSION: '1.0'
@@ -23,7 +23,7 @@ jobs:
       - name: Checkout exact reviewed source (not the workflow branch)
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: '37614f6dbc26b80e55806c1737f564925c1e904c'
+          ref: '04b49e6171879462114d96877240ac54b869b7fe'
           persist-credentials: false
       - name: Set up Node before any signing credential is imported
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -160,6 +160,33 @@ jobs:
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/fv-source-packages" \
             -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates \
             FAMIVELLE_API_ORIGIN="$API_ORIGIN" archive
+          # Apple's prior ITMS-90683 rejected the absent write-purpose metadata.
+          # Verify both actual device archive and exported IPA contain the keys
+          # and every localized string, without changing HealthKit permissions.
+          verify_healthkit_metadata() {
+            python3 - "$1" <<'PY'
+          import pathlib,plistlib,subprocess,sys
+          app=pathlib.Path(sys.argv[1])
+          p=plistlib.loads((app/'Info.plist').read_bytes())
+          keys=['NSHealthShareUsageDescription','NSHealthUpdateUsageDescription']
+          for key in keys:
+            assert isinstance(p[key],str) and len(p[key].strip())>=30, key
+          assert 'does not request permission' in p[keys[1]]
+          assert 'does not write health data' in p[keys[1]]
+          assert p['ITSAppUsesNonExemptEncryption'] is False
+          for lang in ['en','tr','es','de','fr','it','pt','ar']:
+            resource=app/(lang+'.lproj')/'InfoPlist.strings'
+            assert resource.is_file(), str(resource)
+            localized=plistlib.loads(subprocess.check_output(['/usr/bin/plutil','-convert','xml1','-o','-',str(resource)]))
+            for key in keys:
+              assert isinstance(localized[key],str) and len(localized[key].strip())>=30, (lang,key)
+          print('HealthKit metadata verified in device bundle: 2 purpose strings, 8 locales and export exemption.')
+          PY
+          }
+          shopt -s nullglob
+          archived_apps=("$d/Famivelle.xcarchive/Products/Applications/"*.app)
+          test "${#archived_apps[@]}" = 1
+          verify_healthkit_metadata "${archived_apps[0]}"
           # Export only. No Apple account/API token and no -allowProvisioningUpdates.
           python3 - "$d" "$team" "$uuid" "$cert_sha1" "$BUNDLE_ID" <<'PY'
           import pathlib,plistlib,sys
@@ -178,6 +205,7 @@ jobs:
           ditto -x -k "${ipas[0]}" "$d/ipa"
           apps=("$d/ipa/Payload/"*.app); test "${#apps[@]}" = 1
           app="${apps[0]}"
+          verify_healthkit_metadata "$app"
           codesign --verify --deep --strict "$app"
           codesign -d --entitlements :- "$app" > "$d/signed-entitlements.plist" 2>/dev/null
           security cms -D -i "$app/embedded.mobileprovision" -o "$d/embedded.plist"
