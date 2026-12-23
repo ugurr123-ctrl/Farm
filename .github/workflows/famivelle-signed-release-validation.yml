@@ -108,6 +108,9 @@ jobs:
           ident=p['UUID']; assert re.fullmatch(r'[0-9A-Fa-f-]{36}',ident)
           cert,=p['DeveloperCertificates']
           fingerprint=hashlib.sha1(cert).hexdigest().upper()
+          assert team=='J28MJN754B', 'Unexpected Apple signing team'
+          assert ident.lower()=='6955966d-7f91-412a-a2e7-2abe93318280', 'Unexpected Famivelle profile UUID'
+          assert fingerprint=='88AE3C278FA29A032B4BDE53E8090C0700E8C37E', 'Unexpected distribution certificate'
           # Non-secret identity information remains in protected temporary files.
           (d/'team').write_text(team); (d/'uuid').write_text(ident)
           (d/'prefix').write_text(prefix); (d/'cert-sha1').write_text(fingerprint)
