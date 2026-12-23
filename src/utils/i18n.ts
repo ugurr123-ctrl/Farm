@@ -322,7 +322,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     refillsDue: 'Refills Due',
     noEventsOnDay: 'Nothing scheduled for this day',
     settingsTitle: 'Settings & preferences',
-    settingsSubtitle: 'Saved locally in your browser · No account or cloud sync required',
+    settingsSubtitle: "Preferences saved on this device · Account optional",
     accessibilityDisplay: 'Accessibility & display',
     seniorModeDesc: 'Larger text, high-contrast cards, big buttons, and a simplified Today medication screen',
     darkMode: 'Dark Mode',
@@ -353,8 +353,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     quietHoursDesc: 'Pause non-urgent nudges overnight · Native mobile required',
     start: 'Start',
     end: 'End',
-    localStorageNotice:
-      "All Famivelle profiles, medications, health logs, and calendar events are stored exclusively in this browser's local storage.",
+    localStorageNotice: "Local profiles and health records stay on this device. If you choose an online family account, only records you explicitly enter there are sent to the server.",
   },
 
   tr: {
@@ -486,7 +485,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     refillsDue: 'Yenileme Zamanı',
     noEventsOnDay: 'Bu gün için planlanmış etkinlik yok',
     settingsTitle: 'Ayarlar ve tercihler',
-    settingsSubtitle: 'Tarayıcınızda yerel saklanır · Hesap veya bulut gerekmez',
+    settingsSubtitle: "Tercihler bu cihazda saklanır · Hesap isteğe bağlı",
     accessibilityDisplay: 'Erişilebilirlik ve görünüm',
     seniorModeDesc: 'Daha büyük yazı, yüksek kontrastlı kartlar, büyük düğmeler ve sadeleştirilmiş Bugün ekranı',
     darkMode: 'Karanlık Mod',
@@ -517,8 +516,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     quietHoursDesc: 'Gece boyunca acil olmayan hatırlatmaları duraklat · Yerel mobil gerekir',
     start: 'Başlangıç',
     end: 'Bitiş',
-    localStorageNotice:
-      'Tüm Famivelle profilleri, ilaçlar, sağlık kayıtları ve takvim etkinlikleri yalnızca bu tarayıcının yerel deposunda saklanır.',
+    localStorageNotice: "Yerel profiller ve sağlık kayıtları bu cihazda kalır. Çevrimiçi aile hesabını seçerseniz yalnızca o bölüme açıkça eklediğiniz kayıtlar sunucuya gönderilir.",
   },
 
   es: {
@@ -650,7 +648,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     refillsDue: 'Reposiciones',
     noEventsOnDay: 'Nada programado para este día',
     settingsTitle: 'Ajustes y preferencias',
-    settingsSubtitle: 'Guardado localmente en el navegador · Sin cuenta ni nube',
+    settingsSubtitle: "Preferencias guardadas en este dispositivo · Cuenta opcional",
     accessibilityDisplay: 'Accesibilidad y pantalla',
     seniorModeDesc: 'Texto grande, alto contraste, botones amplios y pantalla Hoy simplificada',
     darkMode: 'Modo oscuro',
@@ -681,8 +679,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     quietHoursDesc: 'Pausar avisos no urgentes por la noche · Requiere móvil nativo',
     start: 'Inicio',
     end: 'Fin',
-    localStorageNotice:
-      'Todos los perfiles, medicamentos, registros y eventos de Famivelle se almacenan exclusivamente en el almacenamiento local de este navegador.',
+    localStorageNotice: "Los perfiles y registros de salud locales permanecen en este dispositivo. Si eliges una cuenta familiar en línea, solo los registros que añadas explícitamente allí se envían al servidor.",
   },
 
   de: {
@@ -814,7 +811,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     refillsDue: 'Nachfüllungen',
     noEventsOnDay: 'Für diesen Tag nichts geplant',
     settingsTitle: 'Einstellungen & Präferenzen',
-    settingsSubtitle: 'Lokal im Browser gespeichert · Kein Konto oder Cloud nötig',
+    settingsSubtitle: "Einstellungen auf diesem Gerät gespeichert · Konto optional",
     accessibilityDisplay: 'Barrierefreiheit & Anzeige',
     seniorModeDesc: 'Größerer Text, hoher Kontrast, große Tasten und vereinfachte Heute-Ansicht',
     darkMode: 'Dunkelmodus',
@@ -845,8 +842,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     quietHoursDesc: 'Nicht dringende Hinweise nachts pausieren · Native App erforderlich',
     start: 'Beginn',
     end: 'Ende',
-    localStorageNotice:
-      'Alle Profile, Medikamente, Gesundheitsdaten und Kalendertermine werden ausschließlich lokal in diesem Browser gespeichert.',
+    localStorageNotice: "Lokale Profile und Gesundheitsdaten bleiben auf diesem Gerät. Wenn du ein Online-Familienkonto nutzt, werden nur dort ausdrücklich eingegebene Daten an den Server gesendet.",
   },
 
   fr: {
@@ -978,7 +974,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     refillsDue: 'Renouvellements',
     noEventsOnDay: 'Rien de prévu pour cette journée',
     settingsTitle: 'Paramètres et préférences',
-    settingsSubtitle: 'Stocké localement dans votre navigateur · Sans compte ni cloud',
+    settingsSubtitle: "Préférences enregistrées sur cet appareil · Compte facultatif",
     accessibilityDisplay: 'Accessibilité et affichage',
     seniorModeDesc: 'Texte agrandi, contraste élevé, grands boutons et écran du jour simplifié',
     darkMode: 'Mode sombre',
@@ -1009,8 +1005,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     quietHoursDesc: 'Mettre en pause les rappels la nuit · Mobile natif requis',
     start: 'Début',
     end: 'Fin',
-    localStorageNotice:
-      'Tous les profils, médicaments, suivis et événements Famivelle sont conservés uniquement dans le stockage local de ce navigateur.',
+    localStorageNotice: "Les profils et données de santé locaux restent sur cet appareil. Si vous choisissez un compte familial en ligne, seules les données saisies explicitement dans cet espace sont envoyées au serveur.",
   },
 
   it: {
@@ -1142,7 +1137,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     refillsDue: 'Ricariche previste',
     noEventsOnDay: 'Nessun evento in programma per questo giorno',
     settingsTitle: 'Impostazioni e preferenze',
-    settingsSubtitle: 'Salvato localmente nel browser · Nessun account o cloud richiesto',
+    settingsSubtitle: "Preferenze salvate su questo dispositivo · Account facoltativo",
     accessibilityDisplay: 'Accessibilità e schermo',
     seniorModeDesc: 'Testo grande, alto contrasto, pulsanti ampi e schermata Oggi semplificata',
     darkMode: 'Modalità scura',
@@ -1173,8 +1168,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     quietHoursDesc: 'Sospendi gli avvisi non urgenti di notte · Mobile nativo richiesto',
     start: 'Inizio',
     end: 'Fine',
-    localStorageNotice:
-      'Tutti i profili, farmaci, registri sanitari ed eventi Famivelle sono memorizzati esclusivamente nel browser locale.',
+    localStorageNotice: "I profili e i dati sanitari locali restano su questo dispositivo. Se scegli un account familiare online, solo i dati che inserisci esplicitamente in quella sezione vengono inviati al server.",
   },
 
   pt: {
@@ -1306,7 +1300,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     refillsDue: 'Reposições previstas',
     noEventsOnDay: 'Nada agendado para este dia',
     settingsTitle: 'Ajustes e preferências',
-    settingsSubtitle: 'Salvo localmente no navegador · Sem conta ou nuvem',
+    settingsSubtitle: "Preferências salvas neste dispositivo · Conta opcional",
     accessibilityDisplay: 'Acessibilidade e tela',
     seniorModeDesc: 'Texto maior, alto contraste, botões grandes e tela Hoje simplificada',
     darkMode: 'Modo escuro',
@@ -1337,8 +1331,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     quietHoursDesc: 'Pausar avisos não urgentes à noite · Requer app nativo',
     start: 'Início',
     end: 'Fim',
-    localStorageNotice:
-      'Todos os perfis, medicamentos, registros e eventos do Famivelle ficam salvos exclusivamente no armazenamento local deste navegador.',
+    localStorageNotice: "Os perfis e registros de saúde locais permanecem neste dispositivo. Se você escolher uma conta familiar online, apenas os registros inseridos explicitamente nela serão enviados ao servidor.",
   },
 
   ar: {
@@ -1470,7 +1463,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     refillsDue: 'إعادة تعبئة مستحقة',
     noEventsOnDay: 'لا توجد أحداث مجدولة لهذا اليوم',
     settingsTitle: 'الإعدادات والتفضيلات',
-    settingsSubtitle: 'محفوظ محلياً في المتصفح · لا يتطلب حساباً أو سحابة',
+    settingsSubtitle: "تُحفظ التفضيلات على هذا الجهاز · الحساب اختياري",
     accessibilityDisplay: 'إمكانية الوصول والعرض',
     seniorModeDesc: 'نص أكبر، بطاقات عالية التباين، أزرار كبيرة وشاشة اليوم المبسطة',
     darkMode: 'الوضع الداكن',
@@ -1501,8 +1494,7 @@ const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
     quietHoursDesc: 'إيقاف التذكيرات غير العاجلة ليلاً · يتطلب تطبيق جوال أصلي',
     start: 'البداية',
     end: 'النهاية',
-    localStorageNotice:
-      'يتم تخزين جميع ملفات العائلة والأدوية والسجلات الصحية وأحداث التقويم حصرياً في التخزين المحلي لهذا المتصفح.',
+    localStorageNotice: "تبقى الملفات الشخصية والسجلات الصحية المحلية على هذا الجهاز. إذا اخترت حسابًا عائليًا عبر الإنترنت، فلن تُرسل إلى الخادم إلا السجلات التي تُدخلها هناك صراحة.",
   },
 };
 

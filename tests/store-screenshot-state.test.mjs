@@ -24,3 +24,17 @@ test('screenshot state is always fictional, localized, local-only and date-relat
   const prod=readFileSync(new URL('../src/main.tsx',import.meta.url),'utf8');
   assert.doesNotMatch(prod,/store-screenshot|__FV_SCREENSHOT_CASE__/);
 });
+
+test('onboarding/settings privacy copy distinguishes local from explicit optional cloud records',async()=>{
+  const {getStrings}=await import('../src/utils/i18n.ts');
+  const {localIntro}=await import('../src/utils/publicRelease.ts');
+  for(const language of screenshotLanguages){
+    const strings=getStrings(language);
+    assert.doesNotMatch(strings.settingsSubtitle,/browser|navegador|tarayıcı|Browser|navigateur|المتصفح/i);
+    assert.doesNotMatch(strings.localStorageNotice,/exclusively|exclusivamente|ausschließlich|uniquement.*navigateur/i);
+    assert.ok(strings.localStorageNotice.length>strings.settingsSubtitle.length);
+    assert.equal(localIntro(language).slide1Points.length,3);
+  }
+  assert.match(getStrings('en').localStorageNotice,/explicitly enter there/);
+  assert.match(getStrings('tr').localStorageNotice,/açıkça eklediğiniz/);
+});

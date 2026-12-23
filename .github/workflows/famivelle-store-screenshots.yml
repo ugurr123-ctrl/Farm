@@ -6,6 +6,8 @@ on:
       - '.github/workflows/famivelle-store-screenshots.yml'
       - 'scripts/store-screenshot-*.ts*'
       - 'scripts/capture-store-screenshots.sh'
+      - 'src/utils/i18n.ts'
+      - 'src/utils/publicRelease.ts'
   workflow_dispatch:
 permissions:
   contents: read
